@@ -571,8 +571,8 @@ fn scope_sql(scope: &SearchFilters) -> Result<BoundScope> {
         // `filters.sort` while ranking by score is the lie this branch told.
         Some(other) => {
             return Err(SearchError::render(format!(
-                "unknown sort: {other}; available: popularity, likes, kudos, aggregate, newest, title"
-            ))
+            "unknown sort: {other}; available: popularity, likes, kudos, aggregate, newest, title"
+        ))
             .into())
         }
     }
