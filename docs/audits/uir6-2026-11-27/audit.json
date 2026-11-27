@@ -1,0 +1,565 @@
+{
+  "date": "2026-11-27",
+  "build": "0.1.0+98f64f3f",
+  "origin": "https://darkhold.polarisocial.xyz",
+  "measured": [
+    "docOverflow",
+    "standalone taps under 44px",
+    "contrast with composite backgrounds",
+    "h1 count",
+    "skip link",
+    "availability strings",
+    "Darkhold nav active state"
+  ],
+  "all": {
+    "390": {
+      "viewport": "390x844",
+      "canary": {
+        "baselineContrast": 0,
+        "injectedContrast": 1,
+        "injectedWorst": {
+          "text": "Contrast canary 1.10",
+          "ratio": 1.1,
+          "need": 4.4,
+          "size": 16
+        },
+        "afterContrast": 0,
+        "verdict": "VALID"
+      },
+      "pages": [
+        {
+          "width": 390,
+          "docOverflow": 0,
+          "scrollHeight": 1372,
+          "mainText": 733,
+          "h1": 1,
+          "h2": 2,
+          "titleLen": 8,
+          "lang": "en",
+          "skip": false,
+          "headerControls": -1,
+          "bodyColor": "rgb(32, 43, 37)",
+          "bodyBg": "rgb(246, 243, 236)",
+          "parsedBody": true,
+          "contrastWorst": [],
+          "contrastCount": 0,
+          "smallTaps": [
+            {
+              "t": "Shelf",
+              "w": 37,
+              "h": 44
+            },
+            {
+              "t": "More",
+              "w": 40,
+              "h": 44
+            }
+          ],
+          "tapCount": 2,
+          "scaffolding": {
+            "unmeasured": 0,
+            "availability": 2,
+            "why": 0,
+            "evidence": 0,
+            "noVerdict": 0
+          },
+          "availabilityExact": {
+            "readableHere": 2,
+            "referenceOnly": 0,
+            "sourceUnmeasured": 0
+          },
+          "darkholdNav": {
+            "count": 1,
+            "active": [
+              "Shelf"
+            ]
+          },
+          "brokenImages": 0,
+          "textSample": "Shelf Discover Search Library More Sign in Darkhold The dark side of fanfiction 141,943 works catalogued from 11 sources Search Start reading Browse all 01 Planeswalker: Ashes in Eternity [ASOIAF/MULTICROSS] by Dev Writer · 5,367 words in progress · general",
+          "route": "/",
+          "screenshot": "/home/alvaro/.hermes/profiles/coding/cache/scratch/dh-compare/uir6-2026-11-27/390-landing.png"
+        },
+        {
+          "width": 390,
+          "docOverflow": 0,
+          "scrollHeight": 10140,
+          "mainText": 6457,
+          "h1": 1,
+          "h2": 0,
+          "titleLen": 26,
+          "lang": "en",
+          "skip": false,
+          "headerControls": -1,
+          "bodyColor": "rgb(32, 43, 37)",
+          "bodyBg": "rgb(246, 243, 236)",
+          "parsedBody": true,
+          "contrastWorst": [],
+          "contrastCount": 0,
+          "smallTaps": [
+            {
+              "t": "Shelf",
+              "w": 37,
+              "h": 44
+            },
+            {
+              "t": "More",
+              "w": 40,
+              "h": 44
+            },
+            {
+              "t": "Sort",
+              "w": 88,
+              "h": 19
+            }
+          ],
+          "tapCount": 3,
+          "scaffolding": {
+            "unmeasured": 2,
+            "availability": 0,
+            "why": 0,
+            "evidence": 0,
+            "noVerdict": 0
+          },
+          "availabilityExact": {
+            "readableHere": 0,
+            "referenceOnly": 0,
+            "sourceUnmeasured": 2
+          },
+          "darkholdNav": {
+            "count": 1,
+            "active": [
+              "Search"
+            ]
+          },
+          "brokenImages": 0,
+          "textSample": "Shelf Discover Search Library More Sign in Darkhold Search Search Constraints 50 published work(s) matched “mystery”. Showing at most 50. 53 Don't Do Drugs by devwriter 2159 words · 0 points Status: live Source: pawchive · updated 2023-05-14T08:53:04Z ",
+          "route": "/search?q=mystery",
+          "screenshot": "/home/alvaro/.hermes/profiles/coding/cache/scratch/dh-compare/uir6-2026-11-27/390-search.png"
+        },
+        {
+          "width": 390,
+          "docOverflow": 0,
+          "scrollHeight": 1867,
+          "mainText": -1,
+          "h1": 1,
+          "h2": 6,
+          "titleLen": 62,
+          "lang": "en",
+          "skip": false,
+          "headerControls": -1,
+          "bodyColor": "rgb(32, 43, 37)",
+          "bodyBg": "rgb(246, 243, 236)",
+          "parsedBody": true,
+          "contrastWorst": [],
+          "contrastCount": 0,
+          "smallTaps": [
+            {
+              "t": "Shelf",
+              "w": 37,
+              "h": 44
+            },
+            {
+              "t": "More",
+              "w": 40,
+              "h": 44
+            }
+          ],
+          "tapCount": 2,
+          "scaffolding": {
+            "unmeasured": 6,
+            "availability": 1,
+            "why": 0,
+            "evidence": 1,
+            "noVerdict": 0
+          },
+          "availabilityExact": {
+            "readableHere": 1,
+            "referenceOnly": 0,
+            "sourceUnmeasured": 0
+          },
+          "darkholdNav": {
+            "count": 1,
+            "active": [
+              "Discover"
+            ]
+          },
+          "brokenImages": 0,
+          "textSample": "Shelf Discover Search Library More Sign in Darkhold Planeswalker: Ashes in Eternity [ASOIAF/MULTICROSS] by Dev Writer General audiences · in progress · 5,367 words · English The text is here. Work facts Source unmeasured Last source update unmeasured Wor",
+          "route": "/works/1d8eeae1-cee2-41de-a5ac-d9f6c03741b8",
+          "screenshot": "/home/alvaro/.hermes/profiles/coding/cache/scratch/dh-compare/uir6-2026-11-27/390-work.png"
+        },
+        {
+          "width": 390,
+          "docOverflow": 0,
+          "scrollHeight": 1030,
+          "mainText": 242,
+          "h1": 1,
+          "h2": 1,
+          "titleLen": 16,
+          "lang": "en",
+          "skip": true,
+          "headerControls": 7,
+          "bodyColor": "rgb(32, 43, 37)",
+          "bodyBg": "rgb(246, 243, 236)",
+          "parsedBody": true,
+          "contrastWorst": [],
+          "contrastCount": 0,
+          "smallTaps": [],
+          "tapCount": 0,
+          "scaffolding": {
+            "unmeasured": 0,
+            "availability": 0,
+            "why": 0,
+            "evidence": 0,
+            "noVerdict": 0
+          },
+          "availabilityExact": {
+            "readableHere": 0,
+            "referenceOnly": 0,
+            "sourceUnmeasured": 0
+          },
+          "darkholdNav": {
+            "count": 0,
+            "active": []
+          },
+          "brokenImages": 0,
+          "textSample": "Skip to content Darkhold Discover Search Library Shelf More Sign in Taste Calibration Arena Pick the work you'd most want to read and the one you'd least want to read. The comparison reveals what matters most to you — not just whether a work is \"good.\" Sign ",
+          "route": "/arena",
+          "screenshot": "/home/alvaro/.hermes/profiles/coding/cache/scratch/dh-compare/uir6-2026-11-27/390-arena.png"
+        },
+        {
+          "width": 390,
+          "docOverflow": 0,
+          "scrollHeight": 1123,
+          "mainText": 277,
+          "h1": 1,
+          "h2": 2,
+          "titleLen": 23,
+          "lang": "en",
+          "skip": true,
+          "headerControls": 7,
+          "bodyColor": "rgb(32, 43, 37)",
+          "bodyBg": "rgb(246, 243, 236)",
+          "parsedBody": true,
+          "contrastWorst": [],
+          "contrastCount": 0,
+          "smallTaps": [],
+          "tapCount": 0,
+          "scaffolding": {
+            "unmeasured": 0,
+            "availability": 0,
+            "why": 0,
+            "evidence": 0,
+            "noVerdict": 0
+          },
+          "availabilityExact": {
+            "readableHere": 0,
+            "referenceOnly": 0,
+            "sourceUnmeasured": 0
+          },
+          "darkholdNav": {
+            "count": 0,
+            "active": []
+          },
+          "brokenImages": 0,
+          "textSample": "Skip to content Darkhold Discover Search Library Shelf More Sign in Library YOUR SHELF, SYNCED Sign in to see your library The works you import, the shelves you put them on, your reading status and your saved views live with your account. If you only want t",
+          "route": "/library",
+          "screenshot": "/home/alvaro/.hermes/profiles/coding/cache/scratch/dh-compare/uir6-2026-11-27/390-library.png"
+        }
+      ]
+    },
+    "1440": {
+      "viewport": "1440x1000",
+      "canary": {
+        "baselineContrast": 0,
+        "injectedContrast": 1,
+        "injectedWorst": {
+          "text": "Contrast canary 1.10",
+          "ratio": 1.1,
+          "need": 4.4,
+          "size": 16
+        },
+        "afterContrast": 0,
+        "verdict": "VALID"
+      },
+      "pages": [
+        {
+          "width": 1440,
+          "docOverflow": 0,
+          "scrollHeight": 1059,
+          "mainText": 733,
+          "h1": 1,
+          "h2": 2,
+          "titleLen": 8,
+          "lang": "en",
+          "skip": false,
+          "headerControls": -1,
+          "bodyColor": "rgb(32, 43, 37)",
+          "bodyBg": "rgb(246, 243, 236)",
+          "parsedBody": true,
+          "contrastWorst": [],
+          "contrastCount": 0,
+          "smallTaps": [
+            {
+              "t": "Shelf",
+              "w": 37,
+              "h": 44
+            },
+            {
+              "t": "More",
+              "w": 40,
+              "h": 44
+            },
+            {
+              "t": "Planeswalker: Ashes in Eternity ",
+              "w": 652,
+              "h": 28
+            },
+            {
+              "t": "My new life in the Star Wars Uni",
+              "w": 652,
+              "h": 28
+            }
+          ],
+          "tapCount": 4,
+          "scaffolding": {
+            "unmeasured": 0,
+            "availability": 2,
+            "why": 0,
+            "evidence": 0,
+            "noVerdict": 0
+          },
+          "availabilityExact": {
+            "readableHere": 2,
+            "referenceOnly": 0,
+            "sourceUnmeasured": 0
+          },
+          "darkholdNav": {
+            "count": 1,
+            "active": [
+              "Shelf"
+            ]
+          },
+          "brokenImages": 0,
+          "textSample": "Shelf Discover Search Library More Sign in Darkhold The dark side of fanfiction 141,943 works catalogued from 11 sources Search Start reading Browse all 01 Planeswalker: Ashes in Eternity [ASOIAF/MULTICROSS] by Dev Writer · 5,367 words in progress · general",
+          "route": "/",
+          "screenshot": "/home/alvaro/.hermes/profiles/coding/cache/scratch/dh-compare/uir6-2026-11-27/1440-landing.png"
+        },
+        {
+          "width": 1440,
+          "docOverflow": 0,
+          "scrollHeight": 8694,
+          "mainText": 6457,
+          "h1": 1,
+          "h2": 0,
+          "titleLen": 26,
+          "lang": "en",
+          "skip": false,
+          "headerControls": -1,
+          "bodyColor": "rgb(32, 43, 37)",
+          "bodyBg": "rgb(246, 243, 236)",
+          "parsedBody": true,
+          "contrastWorst": [],
+          "contrastCount": 0,
+          "smallTaps": [
+            {
+              "t": "Shelf",
+              "w": 37,
+              "h": 44
+            },
+            {
+              "t": "More",
+              "w": 40,
+              "h": 44
+            },
+            {
+              "t": "Sort",
+              "w": 88,
+              "h": 19
+            }
+          ],
+          "tapCount": 3,
+          "scaffolding": {
+            "unmeasured": 2,
+            "availability": 0,
+            "why": 0,
+            "evidence": 0,
+            "noVerdict": 0
+          },
+          "availabilityExact": {
+            "readableHere": 0,
+            "referenceOnly": 0,
+            "sourceUnmeasured": 2
+          },
+          "darkholdNav": {
+            "count": 1,
+            "active": [
+              "Search"
+            ]
+          },
+          "brokenImages": 0,
+          "textSample": "Shelf Discover Search Library More Sign in Darkhold Search Search Constraints 50 published work(s) matched “mystery”. Showing at most 50. 53 Don't Do Drugs by devwriter 2159 words · 0 points Status: live Source: pawchive · updated 2023-05-14T08:53:04Z ",
+          "route": "/search?q=mystery",
+          "screenshot": "/home/alvaro/.hermes/profiles/coding/cache/scratch/dh-compare/uir6-2026-11-27/1440-search.png"
+        },
+        {
+          "width": 1440,
+          "docOverflow": 0,
+          "scrollHeight": 1644,
+          "mainText": -1,
+          "h1": 1,
+          "h2": 6,
+          "titleLen": 62,
+          "lang": "en",
+          "skip": false,
+          "headerControls": -1,
+          "bodyColor": "rgb(32, 43, 37)",
+          "bodyBg": "rgb(246, 243, 236)",
+          "parsedBody": true,
+          "contrastWorst": [],
+          "contrastCount": 0,
+          "smallTaps": [
+            {
+              "t": "Shelf",
+              "w": 37,
+              "h": 44
+            },
+            {
+              "t": "More",
+              "w": 40,
+              "h": 44
+            }
+          ],
+          "tapCount": 2,
+          "scaffolding": {
+            "unmeasured": 6,
+            "availability": 1,
+            "why": 0,
+            "evidence": 1,
+            "noVerdict": 0
+          },
+          "availabilityExact": {
+            "readableHere": 1,
+            "referenceOnly": 0,
+            "sourceUnmeasured": 0
+          },
+          "darkholdNav": {
+            "count": 1,
+            "active": [
+              "Discover"
+            ]
+          },
+          "brokenImages": 0,
+          "textSample": "Shelf Discover Search Library More Sign in Darkhold Planeswalker: Ashes in Eternity [ASOIAF/MULTICROSS] by Dev Writer General audiences · in progress · 5,367 words · English The text is here. Work facts Source unmeasured Last source update unmeasured Wor",
+          "route": "/works/1d8eeae1-cee2-41de-a5ac-d9f6c03741b8",
+          "screenshot": "/home/alvaro/.hermes/profiles/coding/cache/scratch/dh-compare/uir6-2026-11-27/1440-work.png"
+        },
+        {
+          "width": 1440,
+          "docOverflow": 0,
+          "scrollHeight": 1000,
+          "mainText": 242,
+          "h1": 1,
+          "h2": 1,
+          "titleLen": 16,
+          "lang": "en",
+          "skip": true,
+          "headerControls": 8,
+          "bodyColor": "rgb(32, 43, 37)",
+          "bodyBg": "rgb(246, 243, 236)",
+          "parsedBody": true,
+          "contrastWorst": [],
+          "contrastCount": 0,
+          "smallTaps": [
+            {
+              "t": "System default\nArchive (dark)\nRe",
+              "w": 144,
+              "h": 40
+            }
+          ],
+          "tapCount": 1,
+          "scaffolding": {
+            "unmeasured": 0,
+            "availability": 0,
+            "why": 0,
+            "evidence": 0,
+            "noVerdict": 0
+          },
+          "availabilityExact": {
+            "readableHere": 0,
+            "referenceOnly": 0,
+            "sourceUnmeasured": 0
+          },
+          "darkholdNav": {
+            "count": 0,
+            "active": []
+          },
+          "brokenImages": 0,
+          "textSample": "Skip to content Darkhold Discover Search Library Shelf More Sign in Register Appearance System default Archive (dark) Reading Room After Hours Clear Day Taste Calibration Arena Pick the work you'd most want to read and the one you'd least want to read. The co",
+          "route": "/arena",
+          "screenshot": "/home/alvaro/.hermes/profiles/coding/cache/scratch/dh-compare/uir6-2026-11-27/1440-arena.png"
+        },
+        {
+          "width": 1440,
+          "docOverflow": 0,
+          "scrollHeight": 1000,
+          "mainText": 277,
+          "h1": 1,
+          "h2": 2,
+          "titleLen": 23,
+          "lang": "en",
+          "skip": true,
+          "headerControls": 8,
+          "bodyColor": "rgb(32, 43, 37)",
+          "bodyBg": "rgb(246, 243, 236)",
+          "parsedBody": true,
+          "contrastWorst": [],
+          "contrastCount": 0,
+          "smallTaps": [
+            {
+              "t": "System default\nArchive (dark)\nRe",
+              "w": 144,
+              "h": 40
+            }
+          ],
+          "tapCount": 1,
+          "scaffolding": {
+            "unmeasured": 0,
+            "availability": 0,
+            "why": 0,
+            "evidence": 0,
+            "noVerdict": 0
+          },
+          "availabilityExact": {
+            "readableHere": 0,
+            "referenceOnly": 0,
+            "sourceUnmeasured": 0
+          },
+          "darkholdNav": {
+            "count": 0,
+            "active": []
+          },
+          "brokenImages": 0,
+          "textSample": "Skip to content Darkhold Discover Search Library Shelf More Sign in Register Appearance System default Archive (dark) Reading Room After Hours Clear Day Library YOUR SHELF, SYNCED Sign in to see your library The works you import, the shelves you put them on",
+          "route": "/library",
+          "screenshot": "/home/alvaro/.hermes/profiles/coding/cache/scratch/dh-compare/uir6-2026-11-27/1440-library.png"
+        }
+      ]
+    }
+  },
+  "readerControls": {
+    "url": "https://darkhold.polarisocial.xyz/works/1d8eeae1-cee2-41de-a5ac-d9f6c03741b8/units/67e51d0a-336b-4468-b1c6-2c3d30648d6e",
+    "atTop": {
+      "present": true,
+      "opacity": 0.62,
+      "animationName": "reader-controls-recede",
+      "supportsTimeline": true
+    },
+    "scrolled240": {
+      "present": true,
+      "opacity": 0.62,
+      "animationName": "reader-controls-recede",
+      "supportsTimeline": true
+    }
+  }
+}

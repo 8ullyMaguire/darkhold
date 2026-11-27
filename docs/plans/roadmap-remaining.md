@@ -41,9 +41,12 @@ table below and not counted as open roadmap requirements. Do not start ranking f
 | UIR-3 | Work dossier anatomy: facts, choose-if/avoid-if, biggest unknown, export | Done in `f2278885`: four blocks present, `work_page 6/6`, `route_inventory 6/6`, label mutant red/restored; live work fetch deferred to UIR-6 |
 | UIR-4 | URL-held search constraints, closed sort, named zero-result recovery | Done in `f844a16d`: all named GET fields present, unknown sort `422`, recovery names `source=nowhere`; `search_page 6/6`, `m71_15 4/4`, mutant red/restored |
 | UIR-5 | Honest absent/degraded/conflict/module-off copy | Done in `d652c834`: copy deck `14/14`, `cargo check` exit 0, exact-word grep only comments/identifiers; no product-facing `coming soon` or `locked` |
-| UIR-6 | Live DOM proof at 1440 and 390 with validated contrast canary | zero overflow, zero sub-44 standalone targets, zero contrast failures, availability strings present |
+| UIR-6 | Live DOM proof at 1440 and 390 with validated contrast canary | Measured at `0.1.0+98f64f3f`: 0 overflow, 0 contrast failures, canary VALID at both widths, availability words on rendered rows, reader opacity floor 0.62. Deviations queued below; JSON+PNG in `docs/audits/uir6-2026-11-27/` |
 
-Order: UIR-0, UIR-1, UIR-2/UIR-3/UIR-4, UIR-5, UIR-6. A docs-only commit does not start the queue.
+| UIR-7 | Bring every standalone control to at least 44x44 | Next: `Shelf` 37x44, `More` 40x44, `Sort` 88x19 on server pages; 144x40 theme control on SPA at 1440; re-run the UIR-6 probe |
+| UIR-8 | Emit one active Darkhold nav on SPA surfaces | Next: `/arena` and `/library` had `nav=0`; `/`, `/search` and work had `nav=1` with one active item; add a skip link to server-rendered pages while there |
+
+Order: UIR-0 through UIR-6 done. UIR-7 and UIR-8 are the live deviations from UIR-6 and come next. A docs-only commit does not start the queue.
 
 | # | done step | gate output | commit |
 | --- | --- | --- | --- |

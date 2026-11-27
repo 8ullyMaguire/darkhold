@@ -492,3 +492,12 @@ Final live DOM after `24e5b2cd`: More panel `y=8 height=684 bottom=692` in a 700
 - `cargo check -p darkhold-app` finished with `CHECK_EXIT=0`.
 - Exact grep for `coming soon|locked` leaves only comments, JSON field names and Rust field names; no product-facing sentence uses either word.
 - Live copy spot-check remains in UIR-6; no build or deploy was run for this checkpoint.
+
+## 2026-11-27 — UIR-6 checkpoint
+
+- Deployed the whole UIR series at `98f64f3f`: Vite `✓ built in 18.60s`, release build `BUILD_EXIT=0` in 17m00s, `MIGRATE_STATUS=218 applied, 0 pending`, `UNIT=active`, `LIVE_BUILD=0.1.0+98f64f3f`, build mode ended OFF.
+- Canary validated at 1440 and 390: baseline 0, injected 1.10:1 failure detected, removed back to 0.
+- Swept `/`, `/search?q=mystery`, one work page, `/arena` and `/library` at both widths: 0 overflow, 0 contrast failures, one `h1` per page, availability words on rendered work rows, reader-control opacity 0.62 at scroll 0 and 240.
+- Deviations queued as UIR-7 (sub-44 standalone targets) and UIR-8 (SPA nav and server skip link).
+- Dated JSON+PNG evidence: `docs/audits/uir6-2026-11-27/`.
+- The app binary is the pre-docs-hash commit `98f64f3f`; this checkpoint adds only docs and evidence.

@@ -474,6 +474,53 @@ canary before trusting a zero. Then state which claims were measured and which w
 **Expected:** 0 page overflow; 0 standalone controls under 44px; 0 contrast failures; availability
 words present on every work row; one active site nav. Any deviation is a new row, not a footnote.
 
+**Status:** measured and closed; three deviations are queued as UIR-7 and UIR-8 below.
+
+Execution evidence (2026-11-27):
+
+```
+# Deploy of the whole UIR series at HEAD 98f64f3f:
+VITE_OK=✓ built in 18.60s
+    Finished `release` profile [optimized] target(s) in 17m 00s
+BUILD_EXIT=0
+TREE_DIRTY_AFTER=0
+MIGRATE_STATUS=218 applied, 0 pending
+UNIT=active
+LIVE_BUILD=0.1.0+98f64f3f
+EXPECTED_BUILD=0.1.0+98f64f3f
+DEPLOY_DONE=2026-11-27T11:44:25Z
+estate build mode OFF; resumed recorded units
+
+# Probe canary, both widths (before trusting any zero):
+CANARY_1440 {"baselineContrast":0,"injectedContrast":1,"injectedWorst":{"text":"Contrast canary 1.10","ratio":1.1,"need":4.4},"afterContrast":0,"verdict":"VALID"}
+CANARY_390  {"baselineContrast":0,"injectedContrast":1,"injectedWorst":{"text":"Contrast canary 1.10","ratio":1.1,"need":4.4},"afterContrast":0,"verdict":"VALID"}
+
+# Live DOM sweep, 1440x1000 and 390x844:
+landing  overflow=0 taps=4/2 contrast=0 h1=1 nav=1 active=[Shelf] availability=2 readable here
+search   overflow=0 taps=3/3 contrast=0 h1=1 nav=1 active=[Search] availability=2 source unmeasured
+work     overflow=0 taps=2/2 contrast=0 h1=1 nav=1 active=[Discover] availability=1 readable here
+arena    overflow=0 taps=1/0 contrast=0 h1=1 nav=0 availability=n/a
+library  overflow=0 taps=1/0 contrast=0 h1=1 nav=0 availability=n/a
+AUDIT_SAVED docs/audits/uir6-2026-11-27/audit.json
+
+# UIR-0 deferred live opacity check:
+atTop    {"present":true,"opacity":0.62,"animationName":"reader-controls-recede","supportsTimeline":true}
+scrolled {"present":true,"opacity":0.62,"animationName":"reader-controls-recede","supportsTimeline":true}
+```
+
+Measured: page overflow, standalone targets under 44px, composite-background contrast with a
+validated 1.10:1 canary, `h1` count, skip link, availability strings, Darkhold nav count and
+active state, and reader-control computed opacity at scroll 0 and 240. Looked at, not scored:
+the PNG composition of each page. Availability words were present on every rendered work row in
+the sampled pages; no reference-only row was present in that live sample, so that variant was
+verified by UIR-2's component tests rather than by this live page.
+
+Deviations, not footnotes: standalone taps under 44px remain on `/`, `/search` and `/works/{id}`
+(`Shelf` 37x44, `More` 40x44, `Sort` 88x19), plus one 144x40 theme control on the SPA routes at
+1440. The server-rendered pages have no skip link while the SPA routes do. `/arena` and `/library`
+emit no `nav[aria-label="Darkhold"]`; the one-nav rule was proved only on `/`, `/search` and one
+work page. These are queued as UIR-7 and UIR-8. XW-1 and the injected Polaris bar were not touched.
+
 ## Definition of done
 
 - UIR-0a/0b fixed with mutation evidence, not just a green test.
