@@ -1,0 +1,75 @@
+# Frontend score parity with the 2026-11-27 workspace sample
+
+**Status:** accepted, execution in progress.
+**Authority:** `docs/spec-amendments/ui-refactor-from-skeleton-2026-11-26.md`, ADR 0033, ADR 0034, ADR 0035.
+**Evidence:** `/home/alvaro/darkhold-build-rescore-2026-11-27.md`, `/home/alvaro/darkhold-comparison-evidence-2026-11-27/rescore.json`.
+**Authority for this turn:** the owner asked to “continue frontend refactor until reaching score parity with the new sample”.
+
+## Problem
+
+The fixed-rubric re-score of 2026-11-27 measured the deployed Darkhold build at **6.80/10** and the named workspace sample at **8.28/10**. The sample zip is pinned by SHA-256 `3144352126146812622770ccf883b5de35507691e92109ca8cdb6f4fcf1ca43d`. Deployed build was `0.1.0+98f64f3f`. Both canaries were valid (0 → 1.10:1 detected → 0), both had 0 document overflow and 0 contrast failures at 1440×1000 and 390×844.
+
+The gap is not primarily taste. It is concentrated in decision support, wayfinding and honest states:
+
+- deployed work page has no `<main>` landmark and still prints `The text is here.` twice;
+- server-rendered documents have no skip link, and SPA surfaces carry no `nav[aria-label="Darkhold"]`;
+- `Shelf` 37×44, `More` 40×44, `Sort` 88×19 and the anonymous theme selector 144×40 are standalone controls under 44px on at least one measured surface;
+- warning, availability and reading-status fields are displayed but explicitly not applied in anonymous document search;
+- no compare/shortlist set and no pairwise `NO VERDICT` surface exist in the product;
+- reader has no product nav or back path, and the same work still reports `5,367` vs `6220` words.
+
+The sample's own defects are not being copied: its `Operate` nav wraps alone at 390, its filter wall pushes results below the fold, and its sign-in, publishing, permissions, compare persistence and exports are mocks.
+
+## Decision
+
+Reach the sample's **weighted total** without adopting its stack or inventing its data. Keep Rust/Axum, Svelte, the document/SPA split, ADR 0033 and ADR 0034. Close the measured gaps in the product's own vocabulary, with targeted tests and live DOM proof. Where a sample behaviour depends on a parked experiment or mock persistence, implement the honest product behaviour and record why it scores equivalently or why the residual gap remains.
+
+**No XW-1.** Reader-side ranking feedback, pairwise voting and a live `NO VERDICT` decision surface stay gated on the experiment loop. The injected Polaris bar and `estate/ui/src/chrome/topbar.js` stay untouched. A compare/shortlist set is allowed only when backed by a real product store and a signed-out honest empty state; no localStorage mock persistence ships.
+
+## Goals and success criteria
+
+1. Weighted re-score of deployed build is at least **8.28/10** on the same six-dimension rubric with the canary still valid.
+2. Every standalone control measured on the matched surfaces has a hit box at least 44×44 at 390 and 1440.
+3. Every measured surface has exactly one visible `nav[aria-label="Darkhold"]` with one current destination, and server documents have a working skip link to a real `<main>`.
+4. Work pages contain no placeholder text and no raw `unmeasured` rows where a real fact is available; absent facts still use the accepted honest sentences.
+5. Named search constraints either filter or are named as not applied; no field silently claims a constraint it does not enforce.
+6. Each checkpoint has RED/GREEN output pasted into its card, one mutation that reddens the owning assertion, and state docs updated in the same commit.
+
+## Non-goals
+
+- No React/Vite migration, no component-library replacement, no route renaming.
+- No copied fandom names, invented works, mock auth, mock publish/export or mock persistence.
+- No changes to the scraper/import pipeline or historical metadata values.
+- No reader palette/type-scale rewrite; ADR 0033 still separates archive chrome from reading room.
+- No inline script in server-rendered documents; ADR 0034 still holds.
+- No full workspace gate mid-checkpoint; run it once when the parity target is reached.
+
+## Constraints
+
+- Frontend builds: `node node_modules/vite/bin/vite.js build`, never `pnpm build`.
+- Release builds happen on thinkcentre through `~/.local/bin/estate-build-mode.sh`, with the documented LTO/codegen/target variables.
+- The shipped binary must be re-deployed before a live re-score; source-only changes do not count.
+- Re-score must pin the sample zip hash and report build hash, canary, scores and evidence path.
+
+## Acceptance evidence
+
+| id | requirement | command or observation |
+| --- | --- | --- |
+| UIR-7 | standalone targets are at least 44×44 | Rust CSS-contract test green; mutation red; live probe reports 0 sub-44 standalone targets on matched surfaces |
+| UIR-8 | one visible Darkhold nav, one active state, server skip link to a real main | `cargo test -p darkhold-app --lib uir1_nav_tests` and `node node_modules/vitest/vitest.mjs run src/App.test.ts` green; live probe reports visible nav count 1 per viewport |
+| UIR-9 | no placeholder text or raw sentinel rows on work pages | targeted work-page test and live DOM grep prove `The text is here.` absent and accepted copy present |
+| UIR-10 | real shortlist/compare set with honest empty state | targeted store/component test; no localStorage-backed persistence |
+| UIR-11 | named constraints filter or are named as unapplied | targeted search test; live URL proof |
+| UIR-12 | reader has a back path and one word count per work | targeted reader/work test; live DOM proof |
+| Final | weighted score parity | re-score JSON with deployed build ≥ 8.28, canary VALID, 0 overflow |
+
+## Refusals and rejected alternatives
+
+- **Enable XW-1 to gain decision-support points.** Rejected: the owner previously froze it and the experiment loop has no data; a decorative vote surface would be a lie.
+- **Port the sample's React/Vite stack.** Rejected: ADR 0035 and the measured scores reward patterns, not stack.
+- **Copy the sample's mock state into localStorage.** Rejected: it would make compare/persistence appear to work while surviving nothing.
+- **Relax the rubric or ignore the canary.** Rejected: the score only means something if the same instrument is used both times.
+
+## Ordering
+
+UIR-7 then UIR-8 first: they are already queued deviations from UIR-6 and are cheap, measurable and shared by many surfaces. UIR-9 removes hard-copy failures. UIR-10/UIR-11 address the largest weight (decision support and interaction). UIR-12 closes the reading-room wayfinding gap. Re-score only after a fresh deploy of the final code hash.

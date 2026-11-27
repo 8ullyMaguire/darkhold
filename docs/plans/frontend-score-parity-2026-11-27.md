@@ -1,0 +1,244 @@
+# Frontend score parity — execution cards
+
+**Spec:** `docs/spec-amendments/frontend-score-parity-2026-11-27.md`
+**Baseline:** `/home/alvaro/darkhold-build-rescore-2026-11-27.md` (deployed 6.80, sample 8.28).
+**Instrument:** `/home/alvaro/darkhold-comparison-evidence-2026-11-27/probe-rescore.js.txt`.
+**Conventions:** run the owning test file plus the card's acceptance command only. Paste real RED/GREEN/mutation output into the card before closing it. Full gate once at the end. Never touch XW-1 or the injected Polaris bar.
+
+## Ordering constraints
+
+UIR-7 before UIR-8: both are already queued UIR-6 deviations, and tap-target CSS is independent of nav markup. UIR-8 before UIR-9 because the work-page `<main>` wrapper lands in the same file as the placeholder work. UIR-9 before UIR-10/11 because hard copy failures outrank new decision surfaces. UIR-12 last because reader changes need a fresh deploy for meaningful DOM proof. Detailed code is written immediately before each card is started; distant cards carry ordering only.
+
+---
+
+## UIR-7 — every standalone control has a 44×44 hit box
+
+### Files
+
+- `crates/app/src/routes/document.rs` — `SITE_NAV_CSS` (lines 29–38).
+- `crates/app/src/routes/search_page.rs` — the `<select name="sort">` attributes (line 219).
+- `frontend/src/app.css` — `.site-header select` block (line 49).
+- `crates/app/src/routes/document.rs` — inline `mod uir1_nav_tests`.
+- `crates/app/tests/search_page.rs` — existing sort assertions.
+- `frontend/src/App.test.ts` — anonymous theme-control test.
+
+### Step 1 — RED: server nav hit-box contract
+
+Add to `mod uir1_nav_tests` in `crates/app/src/routes/document.rs`:
+
+```rust
+#[test]
+fn site_nav_links_have_square_hit_boxes() {
+    let html = site_nav_html(Some("/"));
+    assert!(
+        html.contains("min-width:2.75rem"),
+        "every standalone nav link needs a square hit box: {html}"
+    );
+    assert!(html.contains("min-height:44px"), "{html}");
+}
+```
+
+`site_nav_html` returns the emitted nav plus its CSS in this checkout; if it returns only markup, assert against `SITE_NAV_CSS` instead and name that in the card. Expected RED before the CSS edit:
+
+```sh
+cd /home/alvaro/code/rust/darkhold
+cargo test -p darkhold-app --lib uir1_nav_tests
+```
+
+Expected output contains `test site_nav_links_have_square_hit_boxes ... FAILED`, `test result: FAILED. 3 passed; 1 failed`, exit 101. Paste the real lines into this card.
+
+### Step 2 — GREEN: CSS and markup
+
+In `SITE_NAV_CSS`, change the anchor rule to include centring and a minimum width:
+
+```css
+nav.site-nav a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:2.75rem;color:var(--text-link,inherit);text-decoration:none}
+```
+
+Add the sort-control contract to the same string:
+
+```css
+.doc .sort-control{min-height:44px;padding:0 var(--space-2)}
+```
+
+At `crates/app/src/routes/search_page.rs:219`, add the class without changing the name or aria-label:
+
+```rust
+page.open(
+    "select",
+    &[
+        ("name", "sort"),
+        ("aria-label", "Sort"),
+        ("class", "sort-control"),
+    ],
+);
+```
+
+In `frontend/src/app.css`, extend the existing standalone-control block with selectors for both theme selects:
+
+```css
+.site-header select,
+#theme-select,
+#theme-select-anon {
+  min-height: 2.75rem;
+}
+```
+
+If the global block already applies, still add the two id selectors explicitly: they are the measured 144×40 targets.
+
+Expected GREEN:
+
+```sh
+cargo test -p darkhold-app --lib uir1_nav_tests
+cargo test -p darkhold-app --test search_page
+```
+
+Expected: `test result: ok. 4 passed` for the inline module and `test result: ok. 6 passed` for `search_page`.
+
+### Step 3 — SPA theme target test
+
+In `frontend/src/App.test.ts`, add one assertion to the existing anonymous-shell test:
+
+```ts
+for (const id of ['theme-select-anon']) {
+  expect(document.getElementById(id)?.classList.contains('theme-control')).toBe(true);
+}
+```
+
+Before adding the class in `App.svelte` this test fails. Add `class="theme-control"` to the anonymous `<select>` at `App.svelte:537` and to the signed-in `<select>` at `App.svelte:513`. Add `#theme-select,#theme-select-anon,.theme-control{min-height:2.75rem}` to `frontend/src/app.css`.
+
+Expected:
+
+```sh
+cd /home/alvaro/code/rust/darkhold/frontend
+node node_modules/vitest/vitest.mjs run src/App.test.ts
+```
+
+Expected: `Test Files 1 passed (1)`, `Tests N passed`, `0 failed`; paste the real count.
+
+### Step 4 — mutation proof
+
+Change `min-width:2.75rem` to `min-width:1.75rem` in `SITE_NAV_CSS`, run the inline test, require `site_nav_links_have_square_hit_boxes ... FAILED` and exit 101, then restore byte-for-byte. Do not re-run GREEN if restoration is byte-identical. Repeat with the `sort-control` class removed for the `search_page` test if time permits; record whichever mutant was actually run.
+
+### Step 5 — live acceptance
+
+After deploy, run the pinned probe at 390 and 1440 and require 0 standalone controls below 44px on `/`, `/search`, one work page, `/arena`, `/library`. The probe must exclude inline prose links and validate the 1.10:1 canary before trusting the zero.
+
+### Status
+
+_(_pending; paste RED/GREEN/mutation/live output here when the card closes.)_
+
+---
+
+## UIR-8 — one visible Darkhold nav, skip link and real main landmark
+
+### Files
+
+- `crates/app/src/routes/document.rs` — `SITE_NAV_CSS`, `shell_active`, `emit_site_nav`, inline tests.
+- `crates/app/src/routes/work_page.rs` — `document()` at line 137 and `withheld()` at line 490.
+- `crates/app/tests/work_page.rs` — target test file.
+- `frontend/src/App.svelte` — `nav.desktop` at line 420 and `nav.mobile` at line 551.
+- `frontend/src/App.test.ts` — shell nav test.
+
+### Step 1 — RED: server skip-link and main landmark
+
+Use the existing public-work fixture in `crates/app/tests/work_page.rs`. Add a test named `a_server_document_has_a_skip_link_to_a_real_main` that fetches the fixture route and asserts on its body:
+
+```rust
+assert!(body.contains("class=\"skip-link\""), "skip link missing: {body}");
+assert!(body.contains("href=\"#main\""), "skip target missing: {body}");
+assert!(body.contains("<main"), "main landmark missing: {body}");
+```
+
+Read the file's existing helper before writing the assertion: use the same fixture and body variable the neighbouring public-work test uses, not a newly invented helper.
+
+Expected RED:
+
+```sh
+cargo test -p darkhold-app --test work_page
+```
+
+Expected: the new assertion fails with `the skip target must exist` or equivalent, `test result: FAILED`, exit 101.
+
+### Step 2 — GREEN: server shell
+
+In `SITE_NAV_CSS`, add a no-script skip link style:
+
+```css
+nav.site-nav+.skip-link,
+.doc>a.skip-link{position:absolute;left:var(--space-3,1rem);top:-4rem;z-index:20;padding:.5rem .75rem;background:var(--color-bg,white);color:var(--text-primary,inherit)}
+.doc>a.skip-link:focus{top:var(--space-2,.5rem)}
+```
+
+In `shell_active`, after `page.open("body", ...)` and before `emit_site_nav`, emit:
+
+```rust
+page.open("a", &[("class", "skip-link"), ("href", "#main")])
+    .text("Skip to content")
+    .close("a");
+```
+
+In `crates/app/src/routes/work_page.rs`, wrap both the public `document()` body and the `withheld()` body in a real main landmark:
+
+```rust
+page.open("main", &[]);
+page.open("article", &[("class", "work")]);
+// ... existing content ...
+page.close("article");
+page.close("main");
+page.close("body");
+```
+
+Apply this at the two existing `page.open("article", &[("class", "work")])` sites (lines 184 and 500) and their matching `page.close("article")` sites (lines 483 and 519). Do not duplicate the `<main>` inside `not_found()`; it already opens one.
+
+Expected GREEN:
+
+```sh
+cargo test -p darkhold-app --test work_page
+cargo test -p darkhold-app --lib uir1_nav_tests
+```
+
+Expected: `work_page 6 passed` (or 7 if a new test was added) and `uir1_nav_tests` green.
+
+### Step 3 — GREEN: SPA nav landmarks
+
+At `frontend/src/App.svelte:420` and `:551`, change `aria-label="Main"` to `aria-label="Darkhold"`. Keep the `desktop` and `mobile` classes: CSS already hides one at each viewport, so there is one **visible** Darkhold nav. Do not add a third nav and do not touch the injected `<polaris-chrome>`.
+
+In `frontend/src/App.test.ts`, add:
+
+```ts
+expect(document.querySelectorAll('nav[aria-label="Darkhold"]').length).toBe(2);
+expect(document.querySelectorAll('nav[aria-label="Main"]').length).toBe(0);
+```
+
+Expected RED before the markup change: the first expectation is 0. Expected GREEN after: both pass.
+
+```sh
+node node_modules/vitest/vitest.mjs run src/App.test.ts
+```
+
+Expected: file green with 0 failed; paste real count into the card.
+
+### Step 4 — mutation proof
+
+Mutate the server skip link `href="#main"` to `href="#not-main"`, run `cargo test -p darkhold-app --test work_page`, require the skip-target assertion to fail, restore. Mutate one SPA `aria-label="Darkhold"` back to `"Main"`, run `App.test.ts`, require failure, restore. Paste both outputs.
+
+### Step 5 — live acceptance
+
+After deploy, run the pinned probe at 390 and 1440. Report **visible** Darkhold nav count using `getClientRects().length`, not raw DOM count, and require 1 visible nav and exactly 1 `aria-current="page"` per viewport. Require 0 contrast failures and a valid canary. Record `/arena`, `/library`, reader and the three server surfaces separately.
+
+### Status
+
+_(_pending; paste RED/GREEN/mutation/live output here when the card closes.)_
+
+---
+
+## Later cards — ordering only
+
+Detailed steps are written immediately before starting each card, using the facts the previous card leaves in the tree.
+
+1. **UIR-9 — honest work-page copy.** Remove both `The text is here.` strings from `work_page.rs`; print the accepted degraded sentence or a real provenance sentence; collapse repeated raw `unmeasured` rows into one named `Facts not measured` line; humanize raw ISO timestamps. Targeted test: `cargo test -p darkhold-app --test work_page`.
+2. **UIR-10 — shortlist/compare set.** Add a real product-backed store and a signed-out honest empty state; do not enable XW-1 or localStorage mocks. Targeted test names and paths written at card start.
+3. **UIR-11 — apply named search constraints.** Make `warning`, `availability` and `reading-status` filter, or retain the explicit not-applied sentence. Targeted test: `cargo test -p darkhold-app --test search_page`.
+4. **UIR-12 — reader wayfinding and word-count conflict.** Add a back path without breaking ADR 0034; reconcile the work/reader word count through one projection. Targeted reader/work tests written at card start.
+5. **Final — deploy and re-score.** Fresh release build on thinkcentre, live probe with canary, same zip hash, same rubric, weighted total ≥ 8.28. Full repository gate once; then update spec, plan, roadmap, DECISIONS and handoff with the final hash and evidence path.
