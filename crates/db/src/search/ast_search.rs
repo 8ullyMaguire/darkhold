@@ -569,10 +569,12 @@ fn scope_sql(scope: &SearchFilters) -> Result<BoundScope> {
         None | Some("") => "s.score DESC, s.updated_at DESC",
         // Any other word is a claim the store cannot honour. Echoing it in
         // `filters.sort` while ranking by score is the lie this branch told.
-        Some(other) => return Err(SearchError::render(format!(
-            "unknown sort: {other}; available: popularity, likes, kudos, aggregate, newest, title"
-        ))
-        .into()),
+        Some(other) => {
+            return Err(SearchError::render(format!(
+                "unknown sort: {other}; available: popularity, likes, kudos, aggregate, newest, title"
+            ))
+            .into())
+        }
     }
     .to_owned();
 
