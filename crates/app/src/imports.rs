@@ -607,14 +607,10 @@ pub async fn run(
     let mut input = library_input(&work, &row, &body_audience);
     let effective_source_work_key = if row.source_key == "pawchive" {
         let key = imports::pawchive_work_key(&work.title, &work.author_text);
-        let existing = imports::find_library_item_by_source_key(
-            state.db(),
-            &row.account_id,
-            "pawchive",
-            &key,
-        )
-        .await
-        .map_err(transient)?;
+        let existing =
+            imports::find_library_item_by_source_key(state.db(), &row.account_id, "pawchive", &key)
+                .await
+                .map_err(transient)?;
         input.provenance_json = provenance_with_sources(
             existing.as_ref().map(|item| item.provenance_json.as_str()),
             &input.provenance_json,

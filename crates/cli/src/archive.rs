@@ -71,9 +71,9 @@ fn body_fetchable(source_url: &str) -> bool {
     let Ok(catalogue) = Catalogue::bundled() else {
         return false;
     };
-    catalogue.by_host(host).is_some_and(|entry| {
-        entry.adapter.is_some() && entry.bodies.may_read_bodies()
-    })
+    catalogue
+        .by_host(host)
+        .is_some_and(|entry| entry.adapter.is_some() && entry.bodies.may_read_bodies())
 }
 
 struct Ranked {
@@ -159,7 +159,10 @@ pub async fn run(cli: &crate::Cli, args: &ArchiveArgs) -> Result<(), Failure> {
 
     match &args.command {
         ArchiveCommand::Rank { limit } => {
-            println!("preference-source-terms={} excluded={}", prefs.source_terms, excluded);
+            println!(
+                "preference-source-terms={} excluded={}",
+                prefs.source_terms, excluded
+            );
             for row in ranked.into_iter().take(*limit) {
                 println!(
                     "rank item={} score={:.2} reason={} url={}",

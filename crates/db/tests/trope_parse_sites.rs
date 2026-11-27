@@ -28,7 +28,10 @@ fn every_production_parse_site_uses_the_resolver() {
         let text = std::fs::read_to_string(root().join(site))
             .unwrap_or_else(|e| panic!("read {site}: {e}"));
         let count = text.matches("parse_query_with_tropes").count();
-        assert!(count >= *expected, "{site} has {count} resolver parses, expected {expected}");
+        assert!(
+            count >= *expected,
+            "{site} has {count} resolver parses, expected {expected}"
+        );
         assert!(
             !text.contains("query::parse_query(") && !text.contains("= parse_query("),
             "{site} still calls the seed-only parser"

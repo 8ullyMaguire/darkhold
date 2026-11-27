@@ -33,7 +33,12 @@ async fn exec(db: &darkhold_db::Database, sql: &str) {
     }
 }
 
-async fn search(db: &darkhold_db::Database, q: &str, viewer: Option<&str>, sort: &str) -> Vec<String> {
+async fn search(
+    db: &darkhold_db::Database,
+    q: &str,
+    viewer: Option<&str>,
+    sort: &str,
+) -> Vec<String> {
     let mut scope = SearchFilters::default();
     scope.sort = Some(sort.to_owned());
     let rows = search_works_ast_scoped(db, q, viewer, 20, &[], &scope)
@@ -80,27 +85,65 @@ async fn source_clock_viewer_and_sort_are_honoured_on_both_engines() {
     assert!(search(db, "source:ffnet", None, "").await.is_empty());
 
     let stale = search(db, "source_updated:<=-4m", None, "").await;
-    assert_eq!(stale, vec!["01957700-0000-4000-8000-000000000001".to_owned()]);
-    assert!(search(db, "updated:<=-4m", None, "").await.is_empty(), "our clock must not move");
+    assert_eq!(
+        stale,
+        vec!["01957700-0000-4000-8000-000000000001".to_owned()]
+    );
+    assert!(
+        search(db, "updated:<=-4m", None, "").await.is_empty(),
+        "our clock must not move"
+    );
 
     let unrated = search(db, "NOT me:rated", Some(&A), "").await;
-    assert_eq!(unrated, vec!["01957700-0000-4000-8000-000000000002".to_owned()]);
+    assert_eq!(
+        unrated,
+        vec!["01957700-0000-4000-8000-000000000002".to_owned()]
+    );
     assert!(search(db, "me:rated", Some(&A), "").await.len() == 1);
-    let anon = search_works_ast_scoped(db, "NOT me:rated", None, 20, &[], &SearchFilters::default()).await;
-    assert!(anon.is_err(), "an anonymous viewer must get a named 401, not a silent page");
-    assert!(format!("{:?}", anon.as_ref().err()).contains("me:rated"), "{anon:?}");
+    let anon =
+        search_works_ast_scoped(db, "NOT me:rated", None, 20, &[], &SearchFilters::default()).await;
+    assert!(
+        anon.is_err(),
+        "an anonymous viewer must get a named 401, not a silent page"
+    );
+    assert!(
+        format!("{:?}", anon.as_ref().err()).contains("me:rated"),
+        "{anon:?}"
+    );
 
     let popular = search(db, "", None, "popularity").await;
-    assert_eq!(popular.first().map(String::as_str), Some("01957700-0000-4000-8000-000000000002"));
+    assert_eq!(
+        popular.first().map(String::as_str),
+        Some("01957700-0000-4000-8000-000000000002")
+    );
     let newest = search(db, "", None, "newest").await;
     assert_eq!(
         newest.first().map(String::as_str),
         Some("01957700-0000-4000-8000-000000000001")
     );
-    assert_ne!(popular.first(), newest.first(), "the two orders must differ");
+    assert_ne!(
+        popular.first(),
+        newest.first(),
+        "the two orders must differ"
+    );
     let null_clock = search(db, "source:ao3", None, "newest").await;
-    assert_eq!(null_clock.len(), 1, "a NULL source clock still yields a hit");
-    let bad = search_works_ast_scoped(db, "", None, 20, &[], &SearchFilters { sort: Some("nope".to_owned()), ..Default::default() }).await;
+    assert_eq!(
+        null_clock.len(),
+        1,
+        "a NULL source clock still yields a hit"
+    );
+    let bad = search_works_ast_scoped(
+        db,
+        "",
+        None,
+        20,
+        &[],
+        &SearchFilters {
+            sort: Some("nope".to_owned()),
+            ..Default::default()
+        },
+    )
+    .await;
     assert!(bad.is_err(), "an unknown sort must be refused by name");
     assert!(format!("{:?}", bad.err()).contains("nope"));
 }

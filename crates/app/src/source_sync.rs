@@ -338,7 +338,9 @@ pub async fn run(state: &AppState) -> anyhow::Result<Summary> {
                 .collect();
             let host = entry.host.clone();
             let recommended_template = match &entry.discovery {
-                Discovery::AuthorFrontier { recommended_template } => recommended_template.clone(),
+                Discovery::AuthorFrontier {
+                    recommended_template,
+                } => recommended_template.clone(),
                 _ => String::new(),
             };
             let frontier_fetcher = &fetcher;
@@ -350,8 +352,7 @@ pub async fn run(state: &AppState) -> anyhow::Result<Summary> {
                     let template = recommended_template.clone();
                     let host = host.clone();
                     async move {
-                        let recommendation_url =
-                            recommendation_url(&host, &template, &author_id);
+                        let recommendation_url = recommendation_url(&host, &template, &author_id);
                         let fetched = frontier_fetcher
                             .get_declared(&recommendation_url, FetchClass::Metadata)
                             .await
@@ -411,7 +412,8 @@ pub async fn run(state: &AppState) -> anyhow::Result<Summary> {
                     let job_id = jobs::enqueue(
                         state.db(),
                         JobKind::Import,
-                        &serde_json::json!({ "import_job_id": import_id, "body_policy": "skip" }).to_string(),
+                        &serde_json::json!({ "import_job_id": import_id, "body_policy": "skip" })
+                            .to_string(),
                         Some(&key),
                         Some(account),
                         0,
@@ -482,7 +484,8 @@ pub async fn run(state: &AppState) -> anyhow::Result<Summary> {
                 let job_id = jobs::enqueue(
                     state.db(),
                     JobKind::Import,
-                    &serde_json::json!({ "import_job_id": import_id, "body_policy": "skip" }).to_string(),
+                    &serde_json::json!({ "import_job_id": import_id, "body_policy": "skip" })
+                        .to_string(),
                     Some(&key),
                     Some(account),
                     0,

@@ -135,7 +135,6 @@ async fn migration_0219_adds_community_trope_governance() {
     tdb.cleanup().await;
 }
 
-
 #[tokio::test]
 async fn migration_0220_adds_source_key_work_index() {
     let tdb = test_support::TestDb::connect_with_dir("m45-75-0220", &scratch("source-index")).await;
@@ -149,14 +148,14 @@ async fn migration_0220_adds_source_key_work_index() {
                 .expect("probe sqlite index")
                 .get(0)
         }
-        Backend::Postgres => {
-            sqlx::query("SELECT count(*) FROM pg_indexes WHERE indexname = $1 AND tablename = 'library_items'")
-                .bind("idx_library_items_source_work")
-                .fetch_one(db.postgres_pool().expect("postgres handle"))
-                .await
-                .expect("probe postgres index")
-                .get(0)
-        }
+        Backend::Postgres => sqlx::query(
+            "SELECT count(*) FROM pg_indexes WHERE indexname = $1 AND tablename = 'library_items'",
+        )
+        .bind("idx_library_items_source_work")
+        .fetch_one(db.postgres_pool().expect("postgres handle"))
+        .await
+        .expect("probe postgres index")
+        .get(0),
     };
     assert!(count > 0, "idx_library_items_source_work is missing");
     assert!(

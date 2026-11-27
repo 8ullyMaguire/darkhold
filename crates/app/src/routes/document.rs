@@ -212,7 +212,10 @@ fn emit_site_nav(page: &mut Html, active: Option<&str>) {
             "a",
             &[
                 ("href", Some(href)),
-                ("aria-current", (href == active.unwrap_or_default()).then_some("page")),
+                (
+                    "aria-current",
+                    (href == active.unwrap_or_default()).then_some("page"),
+                ),
             ],
         )
         .text(label)
@@ -234,7 +237,10 @@ mod uir1_nav_tests {
         assert_eq!(html.matches("<nav ").count(), 1, "{html}");
         assert!(html.contains("aria-label=\"Darkhold\""), "{html}");
         for href in ["/", "/discover", "/search", "/library", "/docs"] {
-            assert!(html.contains(&format!("href=\"{href}\"")), "missing {href}: {html}");
+            assert!(
+                html.contains(&format!("href=\"{href}\"")),
+                "missing {href}: {html}"
+            );
         }
         assert_eq!(html.matches("href=\"/sign-in\"").count(), 1, "{html}");
         assert!(!html.contains("<script"), "{html}");
@@ -242,7 +248,11 @@ mod uir1_nav_tests {
 
     #[test]
     fn only_the_current_destination_is_marked() {
-        for (active, label) in [("/", "Shelf"), ("/search", "Search"), ("/discover", "Discover")] {
+        for (active, label) in [
+            ("/", "Shelf"),
+            ("/search", "Search"),
+            ("/discover", "Discover"),
+        ] {
             let html = site_nav_html(Some(active));
             assert_eq!(html.matches("aria-current=\"page\"").count(), 1, "{html}");
             let marked = html

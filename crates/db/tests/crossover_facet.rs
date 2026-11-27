@@ -61,8 +61,18 @@ async fn crossover_exclude_drops_it_and_only_keeps_it_on_both_engines() {
     exec(db, &format!("INSERT INTO work_tags (work_id,node_id,prominence,added_at) VALUES ('{SINGLE}','{F1}',1,'2026-01-01T00:00:00Z')")).await;
 
     let excluded = search(db, "crossover:exclude").await;
-    assert_eq!(excluded, vec![SINGLE.to_owned()], "exclude must drop the crossover");
+    assert_eq!(
+        excluded,
+        vec![SINGLE.to_owned()],
+        "exclude must drop the crossover"
+    );
     let only = search(db, "crossover:only").await;
-    assert_eq!(only, vec![XC.to_owned()], "only must keep exactly the crossover");
-    assert!(search(db, "NOT crossover:only").await.contains(&SINGLE.to_owned()));
+    assert_eq!(
+        only,
+        vec![XC.to_owned()],
+        "only must keep exactly the crossover"
+    );
+    assert!(search(db, "NOT crossover:only")
+        .await
+        .contains(&SINGLE.to_owned()));
 }

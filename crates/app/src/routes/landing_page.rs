@@ -39,7 +39,6 @@ const STARTER_POOL: i64 = 60;
 /// Gated works are still named on the page (a reader sees what exists), but as text only.
 const GATED_TEXT: usize = 2;
 
-
 /// Digit grouping is a readability fix, not a locale claim: 141939 is a number blob,
 /// 141,939 is a count a reader can parse at a glance.
 fn grouped(n: i64) -> String {

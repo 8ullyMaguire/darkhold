@@ -229,7 +229,10 @@ async fn a_public_work_renders_as_a_readable_document() {
         "Export work",
         "unmeasured",
     ] {
-        assert!(body.contains(label), "dossier label {label:?} missing: {body}");
+        assert!(
+            body.contains(label),
+            "dossier label {label:?} missing: {body}"
+        );
     }
     assert_eq!(
         body.matches("Work facts").count(),
@@ -242,7 +245,10 @@ async fn a_public_work_renders_as_a_readable_document() {
         "the credited author is a link: {body}"
     );
     assert!(body.contains("A blurb about the thing."), "{body}");
-    assert!(body.contains("General audiences"), "rating is stated: {body}");
+    assert!(
+        body.contains("General audiences"),
+        "rating is stated: {body}"
+    );
     assert!(
         body.contains("2,000 words"),
         "length is the readable total: {body}"

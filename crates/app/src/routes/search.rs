@@ -326,16 +326,10 @@ async fn zero_result_relaxations(
     if out.len() < 3 {
         let clauses = darkhold_domain::query::and_clauses(query);
         for blocker in &clauses {
-            let alone = search_works_ast_scoped(
-                state.db(),
-                blocker,
-                viewer_id,
-                1,
-                content_filters,
-                scope,
-            )
-            .await
-            .map(|rows| rows.len());
+            let alone =
+                search_works_ast_scoped(state.db(), blocker, viewer_id, 1, content_filters, scope)
+                    .await
+                    .map(|rows| rows.len());
             if !matches!(alone, Ok(0)) {
                 continue;
             }
@@ -449,14 +443,7 @@ async fn search(
 
     // FS-06: only a genuinely empty result set pays for relaxation probes.
     let relaxations = if results.is_empty() {
-        zero_result_relaxations(
-            &state,
-            &params.q,
-            viewer_id.as_deref(),
-            &filters,
-            &scope,
-        )
-        .await
+        zero_result_relaxations(&state, &params.q, viewer_id.as_deref(), &filters, &scope).await
     } else {
         Vec::new()
     };

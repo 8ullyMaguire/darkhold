@@ -95,14 +95,16 @@ fn push_low_weight(terms: &mut Vec<(String, f64)>, term: &str, weight: f64) -> b
 
 fn derive_from_read_list(raw: &str) -> Vec<String> {
     const STOP: &[&str] = &[
-        "the", "and", "with", "from", "this", "that", "for", "you", "his", "her", "into",
-        "being", "after", "before", "they", "their", "she", "her", "him", "not", "but",
+        "the", "and", "with", "from", "this", "that", "for", "you", "his", "her", "into", "being",
+        "after", "before", "they", "their", "she", "her", "him", "not", "but",
     ];
     let mut out: Vec<(String, f64)> = Vec::new();
     for line in raw.lines() {
         let mut tokens = line.split_whitespace();
         let Some(id) = tokens.next() else { continue };
-        let Some(rating) = tokens.next() else { continue };
+        let Some(rating) = tokens.next() else {
+            continue;
+        };
         if id.parse::<u64>().is_err() || rating.parse::<u8>().unwrap_or(0) < 8 {
             continue;
         }
@@ -114,8 +116,7 @@ fn derive_from_read_list(raw: &str) -> Vec<String> {
                 && clean.chars().any(|c| c.is_ascii_alphabetic())
                 && !STOP.contains(&clean.as_str())
                 && push_low_weight(&mut out, &clean, 0.25)
-            {
-            }
+            {}
         }
     }
     out.truncate(120);
@@ -150,16 +151,23 @@ fn strip_tags(raw: &str) -> String {
 
 fn derive_from_bookmarks(raw: &str) -> Vec<String> {
     const SKIP: &[&str] = &[
-        "programming", "utility", "forums", "news", "misc", "other", "tools", "search",
-        "bookmarks toolbar", "mozilla firefox", "manjaro linux", "mozillafirefox",
+        "programming",
+        "utility",
+        "forums",
+        "news",
+        "misc",
+        "other",
+        "tools",
+        "search",
+        "bookmarks toolbar",
+        "mozilla firefox",
+        "manjaro linux",
+        "mozillafirefox",
     ];
     let mut out: Vec<(String, f64)> = Vec::new();
     for chunk in fragments(raw, "<H3", "</H3>") {
         let name = strip_tags(&chunk).to_ascii_lowercase();
-        if name.len() > 3
-            && name.len() <= 40
-            && !SKIP.contains(&name.as_str())
-        {
+        if name.len() > 3 && name.len() <= 40 && !SKIP.contains(&name.as_str()) {
             push_low_weight(&mut out, &name, 0.25);
         }
     }

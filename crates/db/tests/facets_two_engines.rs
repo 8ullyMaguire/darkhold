@@ -190,7 +190,11 @@ async fn the_facet_scan_decodes_the_word_sum_on_this_engine() {
     let answers = all_facets(&db, &FacetFilter::default())
         .await
         .expect("the facet scan must decode on this engine");
-    assert_eq!(answers.len(), 5, "length, reading_time, status, rating, cadence");
+    assert_eq!(
+        answers.len(),
+        5,
+        "length, reading_time, status, rating, cadence"
+    );
 
     let length = answers
         .iter()
@@ -277,9 +281,8 @@ async fn reading_time_bands_partition_measured_works_on_this_engine() {
                          '2026-01-01T00:00:00Z')"
             );
             exec(&db, &sql, &sql).await;
-            let sql = format!(
-                "UPDATE units SET current_revision_id = '{revision}' WHERE id = '{work}'"
-            );
+            let sql =
+                format!("UPDATE units SET current_revision_id = '{revision}' WHERE id = '{work}'");
             exec(&db, &sql, &sql).await;
         }
     }
@@ -292,16 +295,25 @@ async fn reading_time_bands_partition_measured_works_on_this_engine() {
         .find(|answer| answer.facet == "reading_time")
         .expect("a reading_time facet");
     assert_eq!(reading.known, 5, "{reading:?}");
-    assert_eq!(reading.unknown, 1, "the unrevised work is unknown, not zero: {reading:?}");
+    assert_eq!(
+        reading.unknown, 1,
+        "the unrevised work is unknown, not zero: {reading:?}"
+    );
     for key in ["under_30m", "30m_90m", "90m_2h", "2h_5h", "over_5h"] {
         assert!(
-            reading.buckets.iter().any(|bucket| bucket.key == key && bucket.count == 1),
+            reading
+                .buckets
+                .iter()
+                .any(|bucket| bucket.key == key && bucket.count == 1),
             "one work in {key}: {:?}",
             reading.buckets
         );
     }
     let summed: i64 = reading.buckets.iter().map(|bucket| bucket.count).sum();
-    assert_eq!(summed, 5, "the five bands partition the measured set exactly once");
+    assert_eq!(
+        summed, 5,
+        "the five bands partition the measured set exactly once"
+    );
 
     let windowed = all_facets(
         &db,
@@ -316,7 +328,13 @@ async fn reading_time_bands_partition_measured_works_on_this_engine() {
         .iter()
         .find(|answer| answer.facet == "reading_time")
         .expect("a reading_time facet");
-    assert_eq!(reading.known, 1, "counts must follow the current filter set: {reading:?}");
+    assert_eq!(
+        reading.known, 1,
+        "counts must follow the current filter set: {reading:?}"
+    );
     assert_eq!(reading.unknown, 0, "{reading:?}");
-    assert!(reading.buckets.iter().any(|bucket| bucket.key == "over_5h" && bucket.count == 1));
+    assert!(reading
+        .buckets
+        .iter()
+        .any(|bucket| bucket.key == "over_5h" && bucket.count == 1));
 }

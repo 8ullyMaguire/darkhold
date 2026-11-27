@@ -392,12 +392,7 @@ fn reading_time_facet(rows: &[Scanned]) -> FacetAnswer {
                 .or_insert((label.to_owned(), 1));
         }
     }
-    answer(
-        Facet::ReadingTime,
-        tally(buckets),
-        known,
-        rows.len() as i64,
-    )
+    answer(Facet::ReadingTime, tally(buckets), known, rows.len() as i64)
 }
 
 fn status_facet(rows: &[Scanned]) -> FacetAnswer {

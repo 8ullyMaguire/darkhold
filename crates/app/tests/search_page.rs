@@ -213,13 +213,27 @@ async fn constraints_are_named_get_fields_in_a_disclosure() {
 
     let (status, body) = get(harness.client(), "/search?q=Harbour", None).await;
     assert_eq!(status, StatusCode::OK, "{body}");
-    assert!(body.contains("<details"), "constraints must be visible without script: {body}");
+    assert!(
+        body.contains("<details"),
+        "constraints must be visible without script: {body}"
+    );
     assert!(body.contains(">Constraints</summary>"), "{body}");
     for name in [
-        "fandom", "relationship", "completion", "length", "warning", "source",
-        "language", "availability", "reading_status", "sort",
+        "fandom",
+        "relationship",
+        "completion",
+        "length",
+        "warning",
+        "source",
+        "language",
+        "availability",
+        "reading_status",
+        "sort",
     ] {
-        assert!(body.contains(&format!("name=\"{name}\"")), "missing GET field {name}: {body}");
+        assert!(
+            body.contains(&format!("name=\"{name}\"")),
+            "missing GET field {name}: {body}"
+        );
     }
 }
 
@@ -244,5 +258,8 @@ async fn zero_results_name_the_narrowest_constraint_to_remove() {
         body.contains("No works match these constraints. Remove the last constraint"),
         "{body}"
     );
-    assert!(body.contains("source=nowhere"), "the narrowest constraint must be named: {body}");
+    assert!(
+        body.contains("source=nowhere"),
+        "the narrowest constraint must be named: {body}"
+    );
 }

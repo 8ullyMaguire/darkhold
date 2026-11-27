@@ -1380,7 +1380,6 @@ pub async fn work_details_for(
     Ok(map)
 }
 
-
 /// M64-14: the summary text for a set of works, used by the served-feed
 /// embedding reranker. Kept beside `work_details_for` so the two-engine shape
 /// (SQLite placeholders, PostgreSQL `ANY`) stays in one place.

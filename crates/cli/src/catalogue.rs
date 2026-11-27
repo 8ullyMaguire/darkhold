@@ -48,9 +48,10 @@ pub struct CatalogueArgs {
 
 pub async fn run(cli: &crate::Cli, args: &CatalogueArgs) -> Result<(), Failure> {
     if args.group_chapters {
-        let account = args.account.as_deref().ok_or_else(|| {
-            environment("--account is required with --group-chapters")
-        })?;
+        let account = args
+            .account
+            .as_deref()
+            .ok_or_else(|| environment("--account is required with --group-chapters"))?;
         let apply = crate::safety::mutating(cli, "group Pawchive chapter submissions")?;
         let db = Database::connect(&DatabaseConfig::new(&args.db_url))
             .await
@@ -143,7 +144,9 @@ async fn refetch_source_tags(
             .bind(source)
             .bind(limit as i64)
             .bind(offset as i64);
-            query.fetch_all(db.postgres_pool().expect("postgres")).await?
+            query
+                .fetch_all(db.postgres_pool().expect("postgres"))
+                .await?
         }
     };
 
@@ -168,7 +171,6 @@ async fn refetch_source_tags(
     }
     Ok(report)
 }
-
 
 #[cfg(test)]
 mod tests {

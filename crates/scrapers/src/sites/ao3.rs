@@ -274,7 +274,10 @@ impl ArchiveSoftware {
             title: detail.title,
             author_text: detail.authors,
             author_url: detail.author_url,
-            summary: detail.summary.map(|raw| strip_tags(&raw)).unwrap_or_default(),
+            summary: detail
+                .summary
+                .map(|raw| strip_tags(&raw))
+                .unwrap_or_default(),
             word_count: (detail.word_count > 0).then_some(detail.word_count),
             language: detail.language.filter(|value| !value.is_empty()),
             status,

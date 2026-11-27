@@ -64,18 +64,14 @@ async fn exec(db: &Database, statement: &str) {
 
 async fn count(db: &Database, sql: &str) -> i64 {
     match db.backend() {
-        Backend::Sqlite => {
-            sqlx::query_scalar(sql)
-                .fetch_one(db.sqlite_pool().expect("sqlite"))
-                .await
-                .expect("count")
-        }
-        Backend::Postgres => {
-            sqlx::query_scalar(sql)
-                .fetch_one(db.postgres_pool().expect("postgres"))
-                .await
-                .expect("count")
-        }
+        Backend::Sqlite => sqlx::query_scalar(sql)
+            .fetch_one(db.sqlite_pool().expect("sqlite"))
+            .await
+            .expect("count"),
+        Backend::Postgres => sqlx::query_scalar(sql)
+            .fetch_one(db.postgres_pool().expect("postgres"))
+            .await
+            .expect("count"),
     }
 }
 
@@ -175,8 +171,11 @@ async fn backfill_writes_source_tags_and_is_idempotent() {
     )
     .await;
     assert_eq!(work_a_tags, 4, "Naruto/Canon/AU/Naruto Uzumaki");
-    let fandom_nodes: i64 = count(&db, "SELECT COUNT(*) FROM canonical_entities WHERE kind='fandom'")
-        .await;
+    let fandom_nodes: i64 = count(
+        &db,
+        "SELECT COUNT(*) FROM canonical_entities WHERE kind='fandom'",
+    )
+    .await;
     assert_eq!(fandom_nodes, 2, "{fandom_nodes}");
 
     let second = backfill_from_provenance(&db, None, 100, false)
@@ -272,7 +271,9 @@ async fn ao3_document_labels_are_backfilled_without_provenance() {
     assert_eq!(report.assertions, 7, "{report:?}");
     let tags: i64 = count(
         &db,
-        &format!("SELECT COUNT(*) FROM work_tags WHERE work_id = '{WORK_A}' AND source = 'imported'"),
+        &format!(
+            "SELECT COUNT(*) FROM work_tags WHERE work_id = '{WORK_A}' AND source = 'imported'"
+        ),
     )
     .await;
     assert_eq!(tags, 7, "document labels were not asserted");

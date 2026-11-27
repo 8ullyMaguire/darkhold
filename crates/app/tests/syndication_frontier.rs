@@ -24,19 +24,11 @@ fn author_frontier_is_not_skipped_for_having_no_static_listing() {
 #[test]
 fn recommendation_template_becomes_an_absolute_url() {
     assert_eq!(
-        recommendation_url(
-            "pawchive.pw",
-            "/patreon/user/{id}/recommended",
-            "13212571"
-        ),
+        recommendation_url("pawchive.pw", "/patreon/user/{id}/recommended", "13212571"),
         "https://pawchive.pw/patreon/user/13212571/recommended"
     );
     assert_eq!(
-        recommendation_url(
-            "pawchive.pw",
-            "https://other.example/r/{id}",
-            "13212571"
-        ),
+        recommendation_url("pawchive.pw", "https://other.example/r/{id}", "13212571"),
         "https://other.example/r/13212571"
     );
 }
@@ -131,10 +123,7 @@ async fn bfs_normalises_full_author_urls_from_the_parser() {
             .collect::<Vec<_>>(),
         vec!["13212571", "63522162"]
     );
-    assert_eq!(
-        nodes[1].url,
-        "https://pawchive.pw/patreon/user/63522162"
-    );
+    assert_eq!(nodes[1].url, "https://pawchive.pw/patreon/user/63522162");
 }
 
 #[tokio::test]

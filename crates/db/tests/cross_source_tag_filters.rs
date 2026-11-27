@@ -16,7 +16,8 @@ const CYOA: &str = "0195aa00-0000-4000-8000-000000000021";
 const APOCALYPSE: &str = "0195aa00-0000-4000-8000-000000000022";
 
 fn scratch() -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("darkhold-cross-source-tags-{}", std::process::id()));
+    let dir =
+        std::env::temp_dir().join(format!("darkhold-cross-source-tags-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("scratch dir");
     dir
 }
@@ -45,10 +46,7 @@ async fn tags_words_language_and_source_staleness_search_every_source() {
     exec(db, &format!("INSERT INTO accounts (id,status,email,age_state,created_at,updated_at,version) VALUES ('{A}','active','cross-source@test.dev','adult','2020-01-01T00:00:00Z','2020-01-01T00:00:00Z',1)")).await;
     exec(db, &format!("INSERT INTO pseuds (id,account_id,handle,display_name,discoverability,created_at,updated_at,version) VALUES ('{U}','{A}','crosssource','Cross Source','listed','2020-01-01T00:00:00Z','2020-01-01T00:00:00Z',1)")).await;
 
-    for (kind, id, label) in [
-        ("tag", CYOA, "cyoa"),
-        ("tag", APOCALYPSE, "apocalypse"),
-    ] {
+    for (kind, id, label) in [("tag", CYOA, "cyoa"), ("tag", APOCALYPSE, "apocalypse")] {
         exec(db, &format!("INSERT INTO canonical_entities (id,kind,canonical,norm,created_at,node_state) VALUES ('{id}','{kind}','{label}','{label}','2020-01-01T00:00:00Z','browsable')")).await;
     }
 
@@ -63,7 +61,11 @@ async fn tags_words_language_and_source_staleness_search_every_source() {
         let revision = format!("{}3{}", &work[..work.len() - 2], &work[work.len() - 1..]);
         exec(db, &format!("INSERT INTO units (id,work_id,order_key,title,created_at,updated_at,version) VALUES ('{work}','{work}',1,'Chapter 1','2020-01-01T00:00:00Z','2020-01-01T00:00:00Z',1)")).await;
         exec(db, &format!("INSERT INTO revisions (id,unit_id,revision_number,document_json,sanitized_html,plain_text,word_count,created_by_pseud_id,created_at) VALUES ('{revision}','{work}',1,'{{\"type\":\"doc\"}}','<p>x</p>','x',50000,'{U}','2020-01-01T00:00:00Z')")).await;
-        exec(db, &format!("UPDATE units SET current_revision_id='{revision}' WHERE id='{work}'")).await;
+        exec(
+            db,
+            &format!("UPDATE units SET current_revision_id='{revision}' WHERE id='{work}'"),
+        )
+        .await;
     }
 
     let hits = search_works_ast_scoped(
@@ -77,10 +79,17 @@ async fn tags_words_language_and_source_staleness_search_every_source() {
     .await
     .expect("cross-source query");
     let ids: Vec<&str> = hits.iter().map(|r| r.work_id.as_str()).collect();
-    assert_eq!(ids.len(), 2, "two stale works must match across sources: {ids:?}");
+    assert_eq!(
+        ids.len(),
+        2,
+        "two stale works must match across sources: {ids:?}"
+    );
     assert!(ids.contains(&OLD_AO3), "ao3 hit missing: {ids:?}");
     assert!(ids.contains(&OLD_PAWCHIVE), "pawchive hit missing: {ids:?}");
-    assert!(!ids.contains(&FRESH_SB), "a freshly updated work must not match: {ids:?}");
+    assert!(
+        !ids.contains(&FRESH_SB),
+        "a freshly updated work must not match: {ids:?}"
+    );
 
     let words = search_works_ast_scoped(
         db,
@@ -92,7 +101,10 @@ async fn tags_words_language_and_source_staleness_search_every_source() {
     )
     .await
     .expect("word threshold query");
-    assert!(words.is_empty(), "the word threshold must exclude 50k works");
+    assert!(
+        words.is_empty(),
+        "the word threshold must exclude 50k works"
+    );
 
     let _ = std::fs::remove_dir_all(scratch());
 }

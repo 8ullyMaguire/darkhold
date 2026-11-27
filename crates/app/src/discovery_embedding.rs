@@ -62,7 +62,10 @@ pub async fn rerank_with_provider<P: EmbeddingProvider>(
     let texts: Vec<EmbeddingInput> = ids
         .iter()
         .map(|id| {
-            let title = details.get(id).map(|(title, _)| title.as_str()).unwrap_or("");
+            let title = details
+                .get(id)
+                .map(|(title, _)| title.as_str())
+                .unwrap_or("");
             let summary = summaries.get(id).map(String::as_str).unwrap_or("");
             EmbeddingInput {
                 text: format!("{title}\n{summary}"),

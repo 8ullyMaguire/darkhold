@@ -3,7 +3,10 @@ use darkhold_app::imports::BodyPolicy;
 
 #[test]
 fn body_policy_defaults_to_inherit() {
-    assert_eq!(body_policy_from(&serde_json::json!({})), BodyPolicy::Inherit);
+    assert_eq!(
+        body_policy_from(&serde_json::json!({})),
+        BodyPolicy::Inherit
+    );
     assert_eq!(
         body_policy_from(&serde_json::json!({"body_policy":"skip"})),
         BodyPolicy::Skip

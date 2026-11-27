@@ -215,12 +215,10 @@ async fn prepared(
         if bind == darkhold_domain::query_sql::VIEWER_BIND {
             match viewer_id {
                 Some(vid) => *bind = vid.to_owned(),
-                None => {
-                    return Err(SearchError::viewer(
-                        "me:rated needs a signed-in viewer; use DARKHOLD_COOKIE or the web search box",
-                    )
-                    .into())
-                }
+                None => return Err(SearchError::viewer(
+                    "me:rated needs a signed-in viewer; use DARKHOLD_COOKIE or the web search box",
+                )
+                .into()),
             }
         }
     }
@@ -571,12 +569,10 @@ fn scope_sql(scope: &SearchFilters) -> Result<BoundScope> {
         None | Some("") => "s.score DESC, s.updated_at DESC",
         // Any other word is a claim the store cannot honour. Echoing it in
         // `filters.sort` while ranking by score is the lie this branch told.
-        Some(other) => {
-            return Err(SearchError::render(format!(
-                "unknown sort: {other}; available: popularity, likes, kudos, aggregate, newest, title"
-            ))
-            .into())
-        }
+        Some(other) => return Err(SearchError::render(format!(
+            "unknown sort: {other}; available: popularity, likes, kudos, aggregate, newest, title"
+        ))
+        .into()),
     }
     .to_owned();
 

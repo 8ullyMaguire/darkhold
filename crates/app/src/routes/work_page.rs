@@ -157,9 +157,10 @@ async fn document(state: &AppState, work: &darkhold_db::content::Work) -> Respon
     let characters = darkhold_db::work_characters::characters_for_work(db, &work.id.to_string())
         .await
         .unwrap_or_default();
-    let relationships = darkhold_db::work_characters::relationships_for_work(db, &work.id.to_string())
-        .await
-        .unwrap_or_default();
+    let relationships =
+        darkhold_db::work_characters::relationships_for_work(db, &work.id.to_string())
+            .await
+            .unwrap_or_default();
     let metrics = if work.show_public_ratings {
         darkhold_db::work_metrics::get_metrics(db, &work.id)
             .await
@@ -321,9 +322,21 @@ async fn document(state: &AppState, work: &darkhold_db::content::Work) -> Respon
     page.close("dl");
 
     let choose = [
-        if completion == "complete" { "You want a completed work." } else { "You want a work that is still in progress." },
-        if words > 0 { "You want a measured length." } else { "You want a length that has been measured." },
-        if warnings.is_empty() { "You want no warnings recorded here." } else { "You want the recorded warnings." },
+        if completion == "complete" {
+            "You want a completed work."
+        } else {
+            "You want a work that is still in progress."
+        },
+        if words > 0 {
+            "You want a measured length."
+        } else {
+            "You want a length that has been measured."
+        },
+        if warnings.is_empty() {
+            "You want no warnings recorded here."
+        } else {
+            "You want the recorded warnings."
+        },
     ];
     let avoid = [
         "You need a different completion state.",

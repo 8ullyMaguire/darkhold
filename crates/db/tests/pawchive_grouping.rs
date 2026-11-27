@@ -36,8 +36,10 @@ async fn database(tag: &str) -> (Database, PathBuf) {
                 .expect("an empty PostgreSQL database")
         }
         _ => {
-            let config =
-                DatabaseConfig::new(format!("sqlite://{}/pawchgrp.sqlite?mode=rwc", dir.display()));
+            let config = DatabaseConfig::new(format!(
+                "sqlite://{}/pawchgrp.sqlite?mode=rwc",
+                dir.display()
+            ));
             Database::connect(&config).await.expect("connect")
         }
     };
@@ -47,18 +49,14 @@ async fn database(tag: &str) -> (Database, PathBuf) {
 
 async fn count(db: &Database, sql: &str) -> i64 {
     match db.backend() {
-        Backend::Sqlite => {
-            sqlx::query_scalar(sql)
-                .fetch_one(db.sqlite_pool().expect("sqlite"))
-                .await
-                .expect("count")
-        }
-        Backend::Postgres => {
-            sqlx::query_scalar(sql)
-                .fetch_one(db.postgres_pool().expect("postgres"))
-                .await
-                .expect("count")
-        }
+        Backend::Sqlite => sqlx::query_scalar(sql)
+            .fetch_one(db.sqlite_pool().expect("sqlite"))
+            .await
+            .expect("count"),
+        Backend::Postgres => sqlx::query_scalar(sql)
+            .fetch_one(db.postgres_pool().expect("postgres"))
+            .await
+            .expect("count"),
     }
 }
 
@@ -123,10 +121,12 @@ async fn canonical_key_finds_the_one_library_item() {
         .expect("one item");
     assert_eq!(found.id, ITEM);
     assert!(found.provenance_json.contains("source_urls"));
-    assert!(find_library_item_by_source_key(&db, ACCOUNT, "pawchive", "missing")
-        .await
-        .expect("missing")
-        .is_none());
+    assert!(
+        find_library_item_by_source_key(&db, ACCOUNT, "pawchive", "missing")
+            .await
+            .expect("missing")
+            .is_none()
+    );
 }
 
 #[tokio::test]
@@ -143,8 +143,20 @@ async fn repair_merges_duplicate_chapter_items() {
     .await;
     let key = pawchive_work_key("Dark MC Ch. 1", "Vandal");
     for (id, source_key, title, url, created) in [
-        (ITEM, "p1", "Dark MC Ch. 1", "https://pawchive.pw/p/1", "2026-01-01T00:00:00Z"),
-        (ITEM_2, "p2", "dark  mc ch  1", "https://pawchive.pw/p/2", "2026-01-02T00:00:00Z"),
+        (
+            ITEM,
+            "p1",
+            "Dark MC Ch. 1",
+            "https://pawchive.pw/p/1",
+            "2026-01-01T00:00:00Z",
+        ),
+        (
+            ITEM_2,
+            "p2",
+            "dark  mc ch  1",
+            "https://pawchive.pw/p/2",
+            "2026-01-02T00:00:00Z",
+        ),
     ] {
         exec(
             &db,
@@ -165,7 +177,11 @@ async fn repair_merges_duplicate_chapter_items() {
     assert_eq!(dry.groups, 1, "{dry:?}");
     assert_eq!(dry.merged, 1, "{dry:?}");
     assert_eq!(
-        count(&db, "SELECT count(*) FROM library_items WHERE source_key = 'pawchive'").await,
+        count(
+            &db,
+            "SELECT count(*) FROM library_items WHERE source_key = 'pawchive'"
+        )
+        .await,
         2
     );
     let applied = group_pawchive_library_items(&db, ACCOUNT, false)
@@ -173,7 +189,11 @@ async fn repair_merges_duplicate_chapter_items() {
         .expect("apply");
     assert_eq!(applied.merged, 1, "{applied:?}");
     assert_eq!(
-        count(&db, "SELECT count(*) FROM library_items WHERE source_key = 'pawchive'").await,
+        count(
+            &db,
+            "SELECT count(*) FROM library_items WHERE source_key = 'pawchive'"
+        )
+        .await,
         1
     );
     let keeper = find_library_item_by_source_key(&db, ACCOUNT, "pawchive", &key)

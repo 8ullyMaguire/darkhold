@@ -149,11 +149,19 @@ pub fn url_with_sort(
 /// CLI flags are sugar over ONE shareable expression, not a second grammar.
 pub fn expression_with(mut expression: String, args: &QArgs) -> Result<String, Failure> {
     if let Some(sources) = args.source.as_deref() {
-        let keys: Vec<&str> = sources.split(',').map(str::trim).filter(|s| !s.is_empty()).collect();
+        let keys: Vec<&str> = sources
+            .split(',')
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .collect();
         if keys.is_empty() {
             return Err(bad_request("--source needs at least one key"));
         }
-        let clause = keys.iter().map(|k| format!("source:{k}")).collect::<Vec<_>>().join(" OR ");
+        let clause = keys
+            .iter()
+            .map(|k| format!("source:{k}"))
+            .collect::<Vec<_>>()
+            .join(" OR ");
         expression = format!("({expression}) AND ({clause})");
     }
     if args.exclude_rated && !expression.contains("me:rated") {
@@ -647,7 +655,12 @@ mod tests {
     #[test]
     fn source_columns_are_printable() {
         let (_, args) = args(&[
-            "dh", "q", "tag:a", "--jsonl", "--fields", "title,source,updated",
+            "dh",
+            "q",
+            "tag:a",
+            "--jsonl",
+            "--fields",
+            "title,source,updated",
         ]);
         let shape = shape(&args, false).expect("source and updated are search columns now");
         let names: Vec<&str> = shape
@@ -663,14 +676,27 @@ mod tests {
     #[test]
     fn source_sort_and_exclude_rated_are_one_shareable_expression() {
         let (_, args) = args(&[
-            "dh", "q", "tag:a", "--source", "qq,sv", "--sort", "popularity", "--exclude-rated",
+            "dh",
+            "q",
+            "tag:a",
+            "--source",
+            "qq,sv",
+            "--sort",
+            "popularity",
+            "--exclude-rated",
         ]);
         let expression = expression_with("tag:a".to_owned(), &args).expect("expression");
         assert_eq!(
             expression,
             "(tag:a) AND (source:qq OR source:sv) AND NOT me:rated"
         );
-        let url = url_with_sort("https://example.test", &expression, 5, args.sort.as_deref(), false);
+        let url = url_with_sort(
+            "https://example.test",
+            &expression,
+            5,
+            args.sort.as_deref(),
+            false,
+        );
         assert!(url.contains("sort=popularity"), "{url}");
         let once = expression_with("me:rated".to_owned(), &args).expect("expression");
         assert_eq!(once.matches("me:rated").count(), 1, "{once}");

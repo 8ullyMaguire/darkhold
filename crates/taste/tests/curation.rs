@@ -29,8 +29,16 @@ fn liked_terms_score_and_produce_a_reason() {
     let scored = score(&pref(), &candidate);
     assert!(!scored.excluded);
     assert!(scored.value >= 10.0, "score was {}", scored.value);
-    assert!(scored.reason.contains("dark mc"), "reason: {}", scored.reason);
-    assert!(scored.reason.contains("femdom"), "reason: {}", scored.reason);
+    assert!(
+        scored.reason.contains("dark mc"),
+        "reason: {}",
+        scored.reason
+    );
+    assert!(
+        scored.reason.contains("femdom"),
+        "reason: {}",
+        scored.reason
+    );
 }
 
 #[test]

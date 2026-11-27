@@ -91,7 +91,11 @@ async fn zero_result_query_offers_three_named_non_empty_relaxations() {
     .await;
     assert_eq!(zero["items"].as_array().map(Vec::len), Some(0));
     let relaxations = zero["relaxations"].as_array().expect("relaxations array");
-    assert_eq!(relaxations.len(), 3, "expected three named removals: {zero}");
+    assert_eq!(
+        relaxations.len(),
+        3,
+        "expected three named removals: {zero}"
+    );
     let labels = relaxations
         .iter()
         .map(|r| r["label"].as_str().unwrap_or(""))

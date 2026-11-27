@@ -959,8 +959,14 @@ mod ui_tests {
     #[test]
     fn a_leading_imported_title_does_not_repeat_the_reader_bar() {
         let html = "<h1>Planeswalker: Ashes in Eternity (ASOIAF/MULTICROSS)</h1><h2>chapter 1</h2><p>Prose.</p>";
-        let out = normalize_imported_body(html, Some("Planeswalker: Ashes in Eternity [ASOIAF/MULTICROSS]"));
-        assert!(!out.contains("Ashes in Eternity"), "the bar owns the title: {out}");
+        let out = normalize_imported_body(
+            html,
+            Some("Planeswalker: Ashes in Eternity [ASOIAF/MULTICROSS]"),
+        );
+        assert!(
+            !out.contains("Ashes in Eternity"),
+            "the bar owns the title: {out}"
+        );
         assert!(out.contains("<p class=\"reader-imported-heading\">chapter 1</p>"));
         assert!(out.contains("Prose."));
     }
@@ -968,16 +974,29 @@ mod ui_tests {
     #[test]
     fn a_source_title_in_parentheses_is_still_recognised() {
         let html = "<p class=\"reader-imported-heading\">PLANESWALKER: ASHES IN ETERNITY (ASOIAF/MULTICROSS)</p><p class=\"reader-imported-heading\">chapter 1</p>";
-        let out = normalize_imported_body(html, Some("Planeswalker: Ashes in Eternity [ASOIAF/MULTICROSS]"));
-        assert!(!out.contains("PLANESWALKER"), "the bar owns the title: {out}");
+        let out = normalize_imported_body(
+            html,
+            Some("Planeswalker: Ashes in Eternity [ASOIAF/MULTICROSS]"),
+        );
+        assert!(
+            !out.contains("PLANESWALKER"),
+            "the bar owns the title: {out}"
+        );
         assert!(out.contains("<p class=\"reader-imported-heading\">chapter 1</p>"));
     }
 
     #[test]
     fn a_bare_title_before_the_contents_is_not_repeated() {
         let html = "Planeswalker: Ashes in Eternity [ASOIAF/MULTICROSS]<p class=\"reader-imported-heading\">Planeswalker: Ashes in Eternity [ASOIAF/MULTICROSS]</p><p>Prose.</p>";
-        let out = normalize_imported_body(html, Some("Planeswalker: Ashes in Eternity [ASOIAF/MULTICROSS]"));
-        assert_eq!(out.matches("Planeswalker: Ashes in Eternity").count(), 1, "one body mention: {out}");
+        let out = normalize_imported_body(
+            html,
+            Some("Planeswalker: Ashes in Eternity [ASOIAF/MULTICROSS]"),
+        );
+        assert_eq!(
+            out.matches("Planeswalker: Ashes in Eternity").count(),
+            1,
+            "one body mention: {out}"
+        );
         assert!(out.contains("Prose."));
     }
 }
@@ -1055,7 +1074,10 @@ fn render_page(
         &[
             ("class", "reader-surface"),
             ("data-darkhold-has-search", "true"),
-            ("data-darkhold-signed-in", if signed_in { "true" } else { "false" }),
+            (
+                "data-darkhold-signed-in",
+                if signed_in { "true" } else { "false" },
+            ),
         ],
     );
 
@@ -1832,7 +1854,10 @@ fn render_page(
 
     page.close("main");
     // CSP is `script-src 'self'`: an external same-origin file is the only script this document may carry.
-    page.open("script", &[("src", "/reader-position.js"), ("defer", "defer")]);
+    page.open(
+        "script",
+        &[("src", "/reader-position.js"), ("defer", "defer")],
+    );
     page.close("script");
     page.close("body");
     page.close("html");

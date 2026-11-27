@@ -1454,11 +1454,15 @@ pub async fn group_pawchive_library_items(
         if members.len() < 2 {
             continue;
         }
-        members.sort_by(|a, b| a.created_at.cmp(&b.created_at).then_with(|| a.id.cmp(&b.id)));
+        members.sort_by(|a, b| {
+            a.created_at
+                .cmp(&b.created_at)
+                .then_with(|| a.id.cmp(&b.id))
+        });
         let keeper = members.remove(0);
         report.groups += 1;
-        let mut provenance: Value = serde_json::from_str(&keeper.provenance_json)
-            .unwrap_or_else(|_| serde_json::json!({}));
+        let mut provenance: Value =
+            serde_json::from_str(&keeper.provenance_json).unwrap_or_else(|_| serde_json::json!({}));
         let mut urls: Vec<String> = Vec::new();
         for member in std::iter::once(&keeper).chain(members.iter()) {
             if let Ok(value) = serde_json::from_str::<Value>(&member.provenance_json) {

@@ -325,11 +325,7 @@ async fn mock_ollama() -> (String, Arc<AtomicUsize>, tokio::task::JoinHandle<()>
             let _ = socket.write_all(response.as_bytes()).await;
         }
     });
-    (
-        format!("http://{address}/v1/embeddings"),
-        calls,
-        server,
-    )
+    (format!("http://{address}/v1/embeddings"), calls, server)
 }
 
 #[tokio::test]

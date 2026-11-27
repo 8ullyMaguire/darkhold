@@ -145,7 +145,6 @@ fn claims_from(value: &Value) -> Vec<(String, String)> {
     claims
 }
 
-
 /// Read the first stored revision of an AO3 work and take only its labelled
 /// metadata lines. The source body is never logged, shipped or returned; only
 /// canonical tag labels reach the assertion store.
@@ -253,13 +252,10 @@ pub async fn assert_claims(
     let mut written = 0;
     let mut created = 0;
     for (kind, canonical) in claims {
-        let existed = crate::taxonomy::node_id_by_norm(
-            db,
-            kind,
-            &crate::taxonomy::canonical_form(canonical),
-        )
-        .await?
-        .is_some();
+        let existed =
+            crate::taxonomy::node_id_by_norm(db, kind, &crate::taxonomy::canonical_form(canonical))
+                .await?
+                .is_some();
         let node = crate::taxonomy::ensure_node_from_signal(db, kind, canonical).await?;
         if !existed {
             created += 1;
@@ -290,7 +286,10 @@ mod tests {
         let claims = claims_from_document_text(text);
         assert_eq!(claims.len(), 8, "{claims:?}");
         assert!(claims.contains(&("fandom".into(), "Harry Potter - J. K. Rowling".into())));
-        assert!(claims.contains(&("relationship".into(), "James Potter/Lily Evans Potter".into())));
+        assert!(claims.contains(&(
+            "relationship".into(),
+            "James Potter/Lily Evans Potter".into()
+        )));
         assert!(claims.contains(&("character".into(), "Harry Potter".into())));
         assert!(claims.contains(&("tag".into(), "Voyeurism".into())));
         assert!(claims.contains(&("warning".into(), "Underage Sex".into())));

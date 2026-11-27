@@ -1073,13 +1073,8 @@ pub(crate) async fn feed_for(
         crate::embeddings_provider::OllamaEmbeddings::from_env(),
     ) {
         (Some(account), Some(provider)) => {
-            crate::discovery_embedding::rerank_with_provider(
-                state.db(),
-                account,
-                ranked,
-                &provider,
-            )
-            .await
+            crate::discovery_embedding::rerank_with_provider(state.db(), account, ranked, &provider)
+                .await
         }
         _ => ranked,
     };

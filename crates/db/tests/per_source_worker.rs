@@ -173,7 +173,6 @@ async fn scenario(tag: &str) {
     );
     assert_ne!(other.id, ao3_b);
 
-
     drop(db);
     let _ = std::fs::remove_dir_all(dir);
 }

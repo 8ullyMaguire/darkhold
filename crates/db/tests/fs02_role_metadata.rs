@@ -48,7 +48,11 @@ async fn connect(tag: &str) -> Database {
     std::fs::create_dir_all(&dir).expect("scratch dir");
     let url = match std::env::var("DARKHOLD_TEST_PG_URL") {
         Ok(admin) => {
-            let name = format!("lh_fs02_{}_{}", std::process::id(), uuid::Uuid::new_v4().simple());
+            let name = format!(
+                "lh_fs02_{}_{}",
+                std::process::id(),
+                uuid::Uuid::new_v4().simple()
+            );
             let admin_db = Database::connect(&config(admin.clone()))
                 .await
                 .expect("connect admin");
@@ -225,8 +229,13 @@ async fn replay_migration(db: &Database) {
     };
 }
 
-fn character<'a>(rows: &'a [work_characters::WorkCharacter], id: &str) -> &'a work_characters::WorkCharacter {
-    rows.iter().find(|c| c.character_node_id == id).unwrap_or_else(|| panic!("missing character {id}"))
+fn character<'a>(
+    rows: &'a [work_characters::WorkCharacter],
+    id: &str,
+) -> &'a work_characters::WorkCharacter {
+    rows.iter()
+        .find(|c| c.character_node_id == id)
+        .unwrap_or_else(|| panic!("missing character {id}"))
 }
 
 #[tokio::test]
@@ -274,13 +283,28 @@ async fn reviewed_roles_are_stored_and_unobserved_roles_stay_absent() {
     assert_eq!(added_harry.prominence, "protagonist");
     assert!(added_harry.is_pov);
     assert!(added_harry.roles.iter().any(|r| r == NARRATOR));
-    assert!(character(&bucket, HERMIONE).roles.iter().any(|r| r == FRIEND));
+    assert!(character(&bucket, HERMIONE)
+        .roles
+        .iter()
+        .any(|r| r == FRIEND));
 
     let attendants = work_characters::characters_for_work(&db, ATTENDANTS)
         .await
         .expect("characters for The Attendants Chapters");
-    assert!(character(&attendants, JAMES).roles.iter().any(|r| r == PARENT));
-    assert!(character(&attendants, LILY).roles.iter().any(|r| r == PARENT));
-    assert!(character(&attendants, DAPHNE).roles.iter().any(|r| r == ATTENDANT));
-    assert!(character(&attendants, TRACEY).roles.iter().any(|r| r == ATTENDANT));
+    assert!(character(&attendants, JAMES)
+        .roles
+        .iter()
+        .any(|r| r == PARENT));
+    assert!(character(&attendants, LILY)
+        .roles
+        .iter()
+        .any(|r| r == PARENT));
+    assert!(character(&attendants, DAPHNE)
+        .roles
+        .iter()
+        .any(|r| r == ATTENDANT));
+    assert!(character(&attendants, TRACEY)
+        .roles
+        .iter()
+        .any(|r| r == ATTENDANT));
 }

@@ -26,7 +26,14 @@ const MAX_HITS: i64 = 50;
 
 /// The closed sort vocabulary shown by the document form. Anything else is named, never silently replaced.
 const SORTS: [&str; 8] = [
-    "for-you", "new", "updated", "top", "trending", "best-match", "az", "random",
+    "for-you",
+    "new",
+    "updated",
+    "top",
+    "trending",
+    "best-match",
+    "az",
+    "random",
 ];
 
 pub fn router() -> Router<AppState> {
@@ -120,7 +127,10 @@ fn length_bounds(raw: &str) -> (Option<i64>, Option<i64>) {
 
 fn text_field(page: &mut Html, name: &str, label: &str, value: &str) {
     page.open("label", &[]).text(label).close("label");
-    page.void("input", &[("name", name), ("value", value), ("aria-label", label)]);
+    page.void(
+        "input",
+        &[("name", name), ("value", value), ("aria-label", label)],
+    );
 }
 
 fn default_limit() -> i64 {
@@ -180,17 +190,27 @@ async fn search_page(
         .text("Search")
         .close("button");
     page.open("details", &[("class", "constraints")]);
-    page.open("summary", &[]).text("Constraints").close("summary");
+    page.open("summary", &[])
+        .text("Constraints")
+        .close("summary");
     for (name, label, value) in [
         ("fandom", "Fandom", params.fandom.as_str()),
         ("relationship", "Relationship", params.relationship.as_str()),
         ("completion", "Completion", params.completion.as_str()),
-        ("length", "Length (>30000, <5000 or 10000-30000)", params.length.as_str()),
+        (
+            "length",
+            "Length (>30000, <5000 or 10000-30000)",
+            params.length.as_str(),
+        ),
         ("warning", "Warning", params.warning.as_str()),
         ("source", "Source", params.source.as_str()),
         ("language", "Language", params.language.as_str()),
         ("availability", "Availability", params.availability.as_str()),
-        ("reading_status", "Reading status", params.reading_status.as_str()),
+        (
+            "reading_status",
+            "Reading status",
+            params.reading_status.as_str(),
+        ),
         ("rating", "Rating ceiling", params.rating.as_str()),
     ] {
         text_field(&mut page, name, label, value);
@@ -209,9 +229,12 @@ async fn search_page(
         .close("option");
     }
     page.close("select");
-    page.open("button", &[("type", "submit"), ("class", "apply-constraints")])
-        .text("Apply constraints")
-        .close("button");
+    page.open(
+        "button",
+        &[("type", "submit"), ("class", "apply-constraints")],
+    )
+    .text("Apply constraints")
+    .close("button");
     page.close("details");
     page.close("form");
 

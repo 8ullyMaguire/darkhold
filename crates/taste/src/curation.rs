@@ -32,10 +32,7 @@ fn normalise(raw: &str) -> String {
 }
 
 fn haystack(candidate: &Candidate) -> String {
-    let mut parts = vec![
-        normalise(&candidate.title),
-        normalise(&candidate.summary),
-    ];
+    let mut parts = vec![normalise(&candidate.title), normalise(&candidate.summary)];
     parts.extend(candidate.tags.iter().map(|tag| normalise(tag)));
     parts.join(" ")
 }

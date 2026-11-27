@@ -35,8 +35,10 @@ async fn database(tag: &str) -> (Database, PathBuf) {
                 .expect("an empty PostgreSQL database")
         }
         _ => {
-            let config =
-                DatabaseConfig::new(format!("sqlite://{}/tastecur.sqlite?mode=rwc", dir.display()));
+            let config = DatabaseConfig::new(format!(
+                "sqlite://{}/tastecur.sqlite?mode=rwc",
+                dir.display()
+            ));
             Database::connect(&config).await.expect("connect")
         }
     };
