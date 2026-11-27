@@ -155,6 +155,15 @@ describe('application shell', () => {
     }
   });
 
+  it('gives the anonymous theme selector a standalone hit-box class', () => {
+    mockShell(false);
+    render(App);
+
+    // Measured 144x40 at 1440: the id selectors in app.css raise this to 44px,
+    // and the class keeps the markup contract visible to the shell test.
+    expect(document.getElementById('theme-select-anon')?.classList.contains('theme-control')).toBe(true);
+  });
+
   it('offers the concierge queue in the navigation', async () => {
     // Mutation M3 in the wiring proof: removing the nav entry left all 45 tests
     // green, because a page can be reachable by URL and still be unreachable by a

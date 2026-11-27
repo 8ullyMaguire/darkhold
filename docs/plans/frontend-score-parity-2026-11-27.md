@@ -126,7 +126,50 @@ After deploy, run the pinned probe at 390 and 1440 and require 0 standalone cont
 
 ### Status
 
-_(_pending; paste RED/GREEN/mutation/live output here when the card closes.)_
+Implemented; source-contract and SPA tests green, mutations red. Canonical `cargo test` is still pending because two attempts under load 54–70 were SIGTERMed before linking the 189 MB lib-test binary; it will run once with UIR-8's Rust tests.
+
+Execution evidence (2026-11-27):
+
+```
+# RED — source contract before the CSS edit:
+FAIL: centred standalone labels -> justify-content:center
+FAIL: square 44px hit box -> min-width:2.75rem
+PASS: 44px minimum height -> min-height:44px
+UIR7_CSS_CONTRACT_RED; failed=2
+UIR7_PROBE_EXIT=1
+
+# GREEN — after the CSS edit:
+PASS: centred standalone labels -> justify-content:center
+PASS: square 44px hit box -> min-width:2.75rem
+PASS: 44px minimum height -> min-height:44px
+UIR7_CSS_CONTRACT_GREEN; failed=0
+UIR7_PROBE_EXIT=0
+
+# SPA test, run on thinkcentre (sshfs-linked node_modules is incomplete):
+✓ src/App.test.ts (16 tests) 1686ms
+Test Files  1 passed (1)
+     Tests  16 passed (16)
+VITEST_EXIT=0
+
+# Mutation 1 — min-width:2.75rem -> 1.75rem:
+FAIL: square 44px hit box -> min-width:2.75rem
+UIR7_CSS_CONTRACT_RED; failed=1
+MUT_CSS_EXIT=1
+# Restored byte-for-byte.
+
+# Mutation 2 — class removed from #theme-select-anon:
+× application shell > gives the anonymous theme selector a standalone hit-box class
+  → expected false to be true
+Tests  1 failed | 15 skipped (16)
+MUT_APP_EXIT=1
+# Restored byte-for-byte.
+
+# Canonical Rust attempts:
+UIR7_RED_EXIT=143       # SIGTERM before test output, load 54–70
+# Second foreground attempt also timed out during linking; no fabricated GREEN.
+```
+
+The probe file is scratch-only (`~/.hermes/profiles/coding/cache/scratch/dh-rescore-2026-11-27/uir7_css_probe.py`); the committed Rust test asserts the same contract and has not been claimed green.
 
 ---
 

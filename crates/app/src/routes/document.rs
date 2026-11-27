@@ -29,10 +29,11 @@ pub(crate) const SITE_NAV: [(&str, &str); 5] = [
 pub(crate) const SITE_NAV_CSS: &str = "nav.site-nav{display:flex;flex-wrap:wrap;align-items:center;\
  gap:var(--space-3);max-width:46rem;margin:0 auto;padding:var(--space-2) var(--space-4);\
  border-bottom:1px solid var(--border-subtle,rgba(128,128,128,.35))}\
- nav.site-nav a{display:inline-flex;align-items:center;min-height:44px;\
+ nav.site-nav a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:2.75rem;\
  color:var(--text-link,inherit);text-decoration:none}\
  nav.site-nav a[aria-current=page]{text-decoration:underline;text-underline-offset:.2em;\
  color:var(--text-primary)}\
+ .doc .sort-control{min-height:44px;padding:0 var(--space-2)}\
  nav.site-nav .site-nav-account{margin-left:auto;border:1px solid var(--border-subtle,rgba(128,128,128,.35));\
  padding:0 var(--space-3)}\
  @media(max-width:600px){nav.site-nav{gap:var(--space-2);padding:var(--space-2) var(--space-3)}}\n";
@@ -229,7 +230,23 @@ fn emit_site_nav(page: &mut Html, active: Option<&str>) {
 
 #[cfg(test)]
 mod uir1_nav_tests {
-    use super::site_nav_html;
+    use super::{site_nav_html, SITE_NAV_CSS};
+
+    #[test]
+    fn site_nav_links_have_square_hit_boxes() {
+        assert!(
+            SITE_NAV_CSS.contains("justify-content:center"),
+            "every standalone nav link needs a centred label: {SITE_NAV_CSS}"
+        );
+        assert!(
+            SITE_NAV_CSS.contains("min-width:2.75rem"),
+            "every standalone nav link needs a square hit box: {SITE_NAV_CSS}"
+        );
+        assert!(
+            SITE_NAV_CSS.contains("min-height:44px"),
+            "every standalone nav link needs a 44px high target: {SITE_NAV_CSS}"
+        );
+    }
 
     #[test]
     fn one_darkhold_nav_carries_the_five_destinations_and_one_account_control() {

@@ -512,6 +512,7 @@ import { Button } from '@polaris/ui';
           -->
           <select
             id="theme-select"
+            class="theme-control"
             value={preference}
             onchange={(event) => chooseTheme(event.currentTarget.value as ThemePreference)}
           >
@@ -536,6 +537,7 @@ import { Button } from '@polaris/ui';
         -->
         <select
           id="theme-select-anon"
+          class="theme-control"
           value={preference}
           onchange={(event) => chooseTheme(event.currentTarget.value as ThemePreference)}
         >

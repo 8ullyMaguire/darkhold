@@ -501,3 +501,12 @@ Final live DOM after `24e5b2cd`: More panel `y=8 height=684 bottom=692` in a 700
 - Deviations queued as UIR-7 (sub-44 standalone targets) and UIR-8 (SPA nav and server skip link).
 - Dated JSON+PNG evidence: `docs/audits/uir6-2026-11-27/`.
 - The app binary is the pre-docs-hash commit `98f64f3f`; this checkpoint adds only docs and evidence.
+
+## 2026-11-27 — frontend parity UIR-7 checkpoint
+
+- Added the UIR tap-target contract to `document.rs` (`SITE_NAV_CSS`), the search sort `<select>` and both SPA theme selects; added the `App.test.ts` assertion.
+- Source probe: RED `failed=2`, GREEN `failed=0`; CSS mutant `min-width:1.75rem` went RED `failed=1` and was restored.
+- `App.test.ts` on thinkcentre: `Test Files 1 passed (1)`, `Tests 16 passed (16)`, `VITEST_EXIT=0`; theme-class mutant gave `1 failed | 15 skipped`, `MUT_APP_EXIT=1`, restored.
+- Baseline `scripts/gate.sh all` was killed as a confirmed `futex_do_wait` linker deadlock at load 70, not reported as a gate result.
+- Canonical `cargo test -p darkhold-app --lib uir1_nav_tests` was SIGTERMed (`UIR7_RED_EXIT=143`) before test output on two attempts; no cargo GREEN is claimed. It will run together with UIR-8's Rust tests.
+- New spec/plan: `docs/spec-amendments/frontend-score-parity-2026-11-27.md`, `docs/plans/frontend-score-parity-2026-11-27.md`.

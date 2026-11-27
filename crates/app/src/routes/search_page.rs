@@ -216,7 +216,14 @@ async fn search_page(
         text_field(&mut page, name, label, value);
     }
     page.open("label", &[]).text("Sort").close("label");
-    page.open("select", &[("name", "sort"), ("aria-label", "Sort")]);
+    page.open(
+        "select",
+        &[
+            ("name", "sort"),
+            ("aria-label", "Sort"),
+            ("class", "sort-control"),
+        ],
+    );
     for value in SORTS {
         page.open_opt(
             "option",

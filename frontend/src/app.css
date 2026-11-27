@@ -47,6 +47,8 @@ html {
 .site-header a,
 .site-header button,
 .site-header select,
+#theme-select,
+#theme-select-anon,
 .site-footer a,
 .skip-link,
 .pwa-notice button {
