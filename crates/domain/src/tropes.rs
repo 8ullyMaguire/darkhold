@@ -79,7 +79,8 @@ pub const TROPES: &[TropeGroup] = &[
     TropeGroup {
         slug: "system-progression",
         label: "System progression fantasy",
-        summary: "Numbers, levels and a power curve: system, gamer, LitRPG, celestial and CYOA stories.",
+        summary:
+            "Numbers, levels and a power curve: system, gamer, LitRPG, celestial and CYOA stories.",
         members: &[
             "system",
             "gamer",

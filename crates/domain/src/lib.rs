@@ -15,7 +15,6 @@ pub mod canon;
 pub mod capacity;
 pub mod caps;
 pub mod category_governance;
-pub mod trope_governance;
 pub mod charging;
 pub mod community;
 pub mod embeddings;
@@ -24,6 +23,7 @@ pub mod moderation_ladder;
 pub mod payments;
 pub mod step_up;
 pub mod succession;
+pub mod trope_governance;
 pub mod trust;
 pub mod trust_velocity;
 // Row 413 — gravity's §13.2 list/collaborator/visibility shape, darkhold's reading list.

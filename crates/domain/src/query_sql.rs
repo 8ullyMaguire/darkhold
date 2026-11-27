@@ -3,8 +3,8 @@
 //! Spec §15.3. Pure functions — no I/O.
 
 use crate::query::{
-    CharacterAssertion, CompareOp, QueryAst, QueryError, QueryField, RelationshipAssertion,
-    MeField, ScopedPredicate,
+    CharacterAssertion, CompareOp, MeField, QueryAst, QueryError, QueryField,
+    RelationshipAssertion, ScopedPredicate,
 };
 
 /// Replaced with the viewer's account id by the search store. A bind that must

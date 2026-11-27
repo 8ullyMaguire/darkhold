@@ -287,9 +287,7 @@ impl QueryField {
             | Self::Updated
             | Self::SourceUpdated
             | Self::Joined
-            | Self::Bookmarked => {
-                ValueKind::Date
-            }
+            | Self::Bookmarked => ValueKind::Date,
             _ if self.is_comparable() => ValueKind::Number,
             _ => ValueKind::Text,
         }
@@ -1189,12 +1187,12 @@ impl<'a> Parser<'a> {
         // like an ordinary fielded term (M45-75).
         if let Some((head, value)) = term.split_once(':') {
             if head == "me" {
-                return MeField::parse(value)
-                    .map(QueryAst::Me)
-                    .ok_or_else(|| QueryError::new(
+                return MeField::parse(value).map(QueryAst::Me).ok_or_else(|| {
+                    QueryError::new(
                         format!("me:{value} is not a viewer field; me:rated is available"),
                         start,
-                    ));
+                    )
+                });
             }
         }
 
@@ -2035,10 +2033,10 @@ mod tests {
 
     #[test]
     fn relaxation_candidates_drop_one_top_level_clause_at_a_time() {
-        assert_eq!(and_clauses("fandom:\"A AND B\" AND tag:x"), vec![
-            "fandom:\"A AND B\"".to_owned(),
-            "tag:x".to_owned(),
-        ]);
+        assert_eq!(
+            and_clauses("fandom:\"A AND B\" AND tag:x"),
+            vec!["fandom:\"A AND B\"".to_owned(), "tag:x".to_owned(),]
+        );
         let candidates = relaxation_candidates("a AND b AND c");
         assert_eq!(candidates.len(), 3);
         assert_eq!(candidates[0], ("Remove a".to_owned(), "b AND c".to_owned()));
