@@ -94,7 +94,6 @@ pub const TROPES: &[TropeGroup] = &[
 ];
 
 /// The most tags a group may hold, and why.
-
 ///
 /// The parser refuses a query over 24 terms, a `tag:` term costs one predicate, and a group has to leave room
 /// for the rest of the query — a fandom clause and a sort-worthy filter at least. Ten members is
