@@ -22,8 +22,7 @@ fn scripted_server(script: &[(u16, &'static str)]) -> (u16, Arc<Mutex<Vec<String
     let seen = Arc::new(Mutex::new(Vec::new()));
     let sink = Arc::clone(&seen);
     std::thread::spawn(move || {
-        let mut n = 0usize;
-        for incoming in listener.incoming() {
+        for (n, incoming) in listener.incoming().enumerate() {
             let Ok(mut stream) = incoming else { break };
             let mut reader = BufReader::new(stream.try_clone().expect("clone"));
             let mut length = 0usize;
@@ -51,7 +50,6 @@ fn scripted_server(script: &[(u16, &'static str)]) -> (u16, Arc<Mutex<Vec<String
                 payload.len()
             );
             let _ = stream.write_all(response.as_bytes());
-            n += 1;
         }
     });
     (port, seen)

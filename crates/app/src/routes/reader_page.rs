@@ -942,6 +942,7 @@ fn normalize_imported_body(html: &str, work_title: Option<&str>) -> String {
     out
 }
 
+#[allow(clippy::items_after_test_module)]
 #[cfg(test)]
 mod ui_tests {
     use super::normalize_imported_body;

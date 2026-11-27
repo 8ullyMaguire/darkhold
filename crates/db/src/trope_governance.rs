@@ -139,6 +139,9 @@ macro_rules! apply_in_tx {
     }};
 }
 
+// The insert is the wire shape of a proposal: slug, action, payload, quorum,
+// closing time, proposer and timestamp are all written in one statement.
+#[allow(clippy::too_many_arguments)]
 pub async fn insert_proposal(
     db: &Database,
     slug: &str,

@@ -55,7 +55,7 @@ fn role_name(role: Option<crate::trope_authority::TropeRole>) -> Option<&'static
 
 fn public_proposal(row: &store::TropeProposal) -> ApiResult<Value> {
     let payload =
-        store::parse_payload(&row.payload).map_err(|e| ApiError(AppError::Internal(e.into())))?;
+        store::parse_payload(&row.payload).map_err(|e| ApiError(AppError::Internal(e)))?;
     Ok(json!({
         "id": row.id,
         "slug": row.slug,

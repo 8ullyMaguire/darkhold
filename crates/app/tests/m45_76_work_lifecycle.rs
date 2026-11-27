@@ -192,7 +192,7 @@ async fn set_trust(h: &Harness, account: &str, level: i64) {
     exec_binds(
         h.tdb.db(),
         "UPDATE trust_levels SET level = ?, basis = 'operator', computed_at = '2001-01-01T00:00:00Z' WHERE account = ?",
-        &format!("UPDATE trust_levels SET level = $1::integer, basis = 'operator', computed_at = '2001-01-01T00:00:00Z' WHERE account = $2"),
+        "UPDATE trust_levels SET level = $1::integer, basis = 'operator', computed_at = '2001-01-01T00:00:00Z' WHERE account = $2",
         &[&level.to_string(), account],
     )
     .await;

@@ -5,7 +5,7 @@ use darkhold_app::server::{self, set_trust_proxy};
 use darkhold_app::state::AppState;
 use darkhold_db::DatabaseConfig;
 use serde_json::Value;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use tower::ServiceExt;
 
 const A: &str = "0195f006-0000-4000-8000-000000000001";
@@ -25,9 +25,9 @@ fn scratch() -> PathBuf {
     dir
 }
 
-fn config(dir: &PathBuf) -> Config {
+fn config(dir: &Path) -> Config {
     let mut config = Config::development_defaults();
-    config.storage.root = dir.clone();
+    config.storage.root = dir.to_path_buf();
     config.database = DatabaseConfig::new(format!(
         "sqlite://{}/darkhold.sqlite?mode=rwc",
         dir.display()

@@ -39,8 +39,10 @@ async fn search(
     viewer: Option<&str>,
     sort: &str,
 ) -> Vec<String> {
-    let mut scope = SearchFilters::default();
-    scope.sort = Some(sort.to_owned());
+    let scope = SearchFilters {
+        sort: Some(sort.to_owned()),
+        ..Default::default()
+    };
     let rows = search_works_ast_scoped(db, q, viewer, 20, &[], &scope)
         .await
         .unwrap_or_else(|e| panic!("search {q:?} sort={sort}: {e:#}"));
@@ -94,12 +96,12 @@ async fn source_clock_viewer_and_sort_are_honoured_on_both_engines() {
         "our clock must not move"
     );
 
-    let unrated = search(db, "NOT me:rated", Some(&A), "").await;
+    let unrated = search(db, "NOT me:rated", Some(A), "").await;
     assert_eq!(
         unrated,
         vec!["01957700-0000-4000-8000-000000000002".to_owned()]
     );
-    assert!(search(db, "me:rated", Some(&A), "").await.len() == 1);
+    assert!(search(db, "me:rated", Some(A), "").await.len() == 1);
     let anon =
         search_works_ast_scoped(db, "NOT me:rated", None, 20, &[], &SearchFilters::default()).await;
     assert!(

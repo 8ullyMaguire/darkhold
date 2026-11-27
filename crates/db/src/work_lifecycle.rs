@@ -109,7 +109,7 @@ pub async fn candidates(
     limit: i64,
 ) -> Result<Vec<Candidate>, sqlx::Error> {
     let sql = db.sql(CANDIDATES_SQLITE, CANDIDATES_POSTGRES);
-    let rows: Vec<(
+    type CandidateRow = (
         String,
         String,
         String,
@@ -118,7 +118,8 @@ pub async fn candidates(
         Option<String>,
         Option<String>,
         i64,
-    )> = match db.backend() {
+    );
+    let rows: Vec<CandidateRow> = match db.backend() {
         crate::Backend::Sqlite => {
             sqlx::query_as(&sql)
                 .bind(after)

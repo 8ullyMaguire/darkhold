@@ -68,9 +68,10 @@ fn grouped_count(value: i64) -> String {
     }
     parts.push(rest.to_string());
     parts.reverse();
-    format!("{}", parts.join(","))
+    parts.join(",").to_string()
 }
 
+#[allow(clippy::items_after_test_module)]
 #[cfg(test)]
 mod r05_tests {
     use super::{grouped_count, plain_summary};
