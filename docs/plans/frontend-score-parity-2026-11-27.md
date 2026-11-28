@@ -333,6 +333,134 @@ The two responsive SPA nav landmarks are both named Darkhold; CSS hides one per 
 
 ---
 
+## UIR-9 — honest work-page copy
+
+### Files
+
+- `crates/app/src/routes/work_page.rs` — the `sentence` match at lines 248–253 and the dossier `facts` array at lines 304–324.
+- `crates/app/tests/work_page.rs` — the public-work test's label list at lines 224–236 and the new regression test below it.
+
+### Step 1 — RED: one failing test for both copy failures
+
+In `crates/app/tests/work_page.rs`, remove `"unmeasured"` from the label loop in `a_public_work_renders_as_a_readable_document` and add `"Facts not measured"`. Then append:
+
+```rust
+#[tokio::test]
+async fn a_work_page_names_absent_facts_once_and_uses_a_real_provenance_sentence() {
+    let harness = Harness::new("honest-copy").await;
+    harness.seed().await;
+    let mut client = harness.client();
+
+    let (status, body) = client.get(&format!("/works/{PUBLIC_WORK}")).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert!(
+        !body.contains("The text is here."),
+        "the hosted sentence must state a fact, not a placeholder: {body}"
+    );
+    assert!(
+        body.contains("Readable here — this instance holds the text."),
+        "hosted provenance must use the product's availability words: {body}"
+    );
+    assert_eq!(
+        body.matches(">unmeasured<").count(),
+        0,
+        "absent facts must be collected into one named line, not fake values: {body}"
+    );
+    assert!(
+        body.contains("Facts not measured"),
+        "one named row must own the absent facts: {body}"
+    );
+    assert!(
+        body.contains("source, last source update, warnings, characters, relationships not measured here."),
+        "every absent fixture fact must be named once: {body}"
+    );
+}
+```
+
+Run only:
+
+```sh
+cd /personal/documents/code/rust/darkhold
+CARGO_BUILD_JOBS=2 CARGO_PROFILE_TEST_DEBUG=0 cargo test -p darkhold-app --test work_page
+```
+
+Expected RED: `test a_work_page_names_absent_facts_once_and_uses_a_real_provenance_sentence ... FAILED`, one failed/6 passed, exit 101. The old public-work test also fails on the missing `Facts not measured` label. Paste the real lines here before coding.
+
+### Step 2 — GREEN: real sentence and one missing-facts row
+
+In `work_page.rs`, replace only the hosted arm:
+
+```rust
+Provenance::Hosted => "Readable here — this instance holds the text.",
+```
+
+Replace the fixed `facts: [(&str, &str); 11]` and its render loop with measured/missing collection:
+
+```rust
+    let facts: [(&str, Option<String>); 11] = [
+        ("Source", None),
+        ("Last source update", None),
+        ("Words", Some(length_words)),
+        ("Parts", Some(parts_words)),
+        ("Completion", Some(completion)),
+        ("Rating", Some(rating)),
+        ("Warnings", (!warnings.is_empty()).then(|| warning_words)),
+        ("Relationships", (!relationships.is_empty()).then(|| relationship_words)),
+        ("Characters", (!characters.is_empty()).then(|| character_words)),
+        ("Availability", Some(availability.to_string())),
+        ("Evidence", Some(sentence.to_string())),
+    ];
+    let mut measured: Vec<(&str, String)> = Vec::new();
+    let mut missing: Vec<&str> = Vec::new();
+    for (label, value) in facts {
+        match value {
+            Some(value) => measured.push((label, value)),
+            None => missing.push(label),
+        }
+    }
+    if !missing.is_empty() {
+        let listed = missing
+            .iter()
+            .map(|label| label.to_lowercase())
+            .collect::<Vec<_>>()
+            .join(", ");
+        measured.push(("Facts not measured", format!("{listed} not measured here.")));
+    }
+    for (label, value) in measured {
+        page.open("dt", &[]).text(label).close("dt");
+        page.open("dd", &[]).text(&value).close("dd");
+    }
+```
+
+Do not change `Biggest unknown`; its explicit sentence is already honest and the test for it stays. Do not add scripts, localStorage or a new endpoint.
+
+Expected GREEN:
+
+```sh
+CARGO_BUILD_JOBS=2 CARGO_PROFILE_TEST_DEBUG=0 cargo test -p darkhold-app --test work_page
+```
+
+Expected: `test result: ok. 7 passed; 0 failed`, exit 0. Paste the real line here.
+
+### Step 3 — mutation proof
+
+Run two mutations separately; restore each before the next:
+
+1. `Readable here — this instance holds the text.` → `The text is here.` must fail the provenance assertion.
+2. `measured.push(("Facts not measured", ...))` → `measured.push(("Facts not measuredx", ...))` must fail the label assertion in both tests.
+
+Use the same command as Step 2. Paste the real failure counts and exit codes; do not claim a mutation that was not run.
+
+### Step 4 — live acceptance
+
+After the final deploy only: `curl -s https://darkhold.polarisocial.xyz/works/<public-id> | grep -c 'The text is here\.'` must print 0; `grep -c 'Facts not measured'` must print 1. This is part of the final re-score, not a mid-checkpoint deploy.
+
+### Status
+
+Pending. Paste RED/GREEN/mutation/live output here when the card closes.
+
+---
+
 ## Later cards — ordering only
 
 Detailed steps are written immediately before starting each card, using the facts the previous card leaves in the tree.

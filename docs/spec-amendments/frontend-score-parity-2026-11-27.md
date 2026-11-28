@@ -70,6 +70,19 @@ Reach the sample's **weighted total** without adopting its stack or inventing it
 - **Copy the sample's mock state into localStorage.** Rejected: it would make compare/persistence appear to work while surviving nothing.
 - **Relax the rubric or ignore the canary.** Rejected: the score only means something if the same instrument is used both times.
 
+## UIR-9 amendment — honest work-page copy (2026-11-28)
+
+The rescore found two rendered `The text is here.` strings and repeated raw `unmeasured` cells on the public work page. The clone's earlier report also flagged raw ISO timestamps; those live on the document search page, so timestamp humanising is carried into UIR-11 (the search card) rather than smuggled into the work-page card. This amendment adds that scope decision without changing the accepted score target.
+
+Accepted copy decisions:
+
+- `Provenance::Hosted` renders `Readable here — this instance holds the text.` — the same availability vocabulary as `WorkCard`, never the placeholder sentence.
+- The dossier lists measured facts as real values and collects every absent fact into one row named `Facts not measured`. A reader never sees five identical fake values.
+- `unmeasured` remains allowed in prose that explicitly names an unknown, but not as a repeated `<dd>` value.
+- No new data source, no inferred taste claim, no ADR 0033/0034 change, and no touch to XW-1 or the Polaris bar.
+
+Acceptance is a targeted `work_page` test, canonical RED/GREEN plus a mutation that restores the placeholder, and a live grep after the final deploy.
+
 ## Ordering
 
 UIR-7 then UIR-8 first: they are already queued deviations from UIR-6 and are cheap, measurable and shared by many surfaces. UIR-9 removes hard-copy failures. UIR-10/UIR-11 address the largest weight (decision support and interaction). UIR-12 closes the reading-room wayfinding gap. Re-score only after a fresh deploy of the final code hash.
