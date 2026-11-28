@@ -946,9 +946,127 @@ Pending. Paste RED/GREEN/mutation/live output here when the card closes.
 
 ---
 
+## UIR-12 — reader wayfinding and one word count
+
+### Files
+
+- `crates/app/src/routes/work_page.rs` — make `grouped_count` reusable.
+- `crates/app/src/routes/reader_page.rs` — pass a canonical count into import normalisation; name the back link.
+- `crates/app/src/routes/reader_page.rs` — `ui_tests` module: add a word-count test.
+- `crates/app/tests/reader_page.rs` — integration test for the named back path.
+
+### Step 1 — RED
+
+In `reader_page.rs`'s `ui_tests` module add:
+
+```rust
+#[test]
+fn an_imported_word_count_uses_the_work_projection() {
+    let html = "<p>Words: 6220</p><p>Prose.</p>";
+    let out = normalize_imported_body(html, None, Some(5367));
+    assert!(
+        out.contains("<p class=\"reader-imported-meta\">Words: 5,367</p>"),
+        "one projection must own the word count: {out}"
+    );
+    assert!(!out.contains("6220"), "raw source count leaked: {out}");
+    assert!(out.contains("Prose."));
+}
+```
+
+At the end of `crates/app/tests/reader_page.rs` add:
+
+```rust
+#[tokio::test]
+async fn the_reader_names_its_back_path() {
+    let harness = Harness::new("back-path").await;
+    let mut client = harness.client();
+    let (work_id, first_unit, _) =
+        published_work_with_two_units(&mut client, "backreader").await;
+
+    let (status, body, _) = client
+        .get(&format!("/works/{work_id}/units/{first_unit}"))
+        .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert!(body.contains("aria-label=\"Reading controls\""), "{body}");
+    assert!(
+        body.contains(&format!("href=\"/works/{work_id}\"")),
+        "the link still points to the work: {body}"
+    );
+    assert!(body.contains(">Back to work</a>"), "name the way back: {body}");
+}
+```
+
+Run only:
+
+```sh
+ssh thinkcentre 'cd /personal/documents/code/rust/darkhold && CARGO_BUILD_JOBS=2 CARGO_PROFILE_TEST_DEBUG=0 cargo test -p darkhold-app --lib reader_page::ui_tests && CARGO_BUILD_JOBS=2 CARGO_PROFILE_TEST_DEBUG=0 cargo test -p darkhold-app --test reader_page the_reader_names_its_back_path -- --exact'
+```
+
+Expected RED: the unit test fails to compile because `normalize_imported_body` takes two arguments, and the integration test fails because the link says `Work`. Paste real output.
+
+### Step 2 — GREEN
+
+1. In `work_page.rs`, change `fn grouped_count(value: i64) -> String {` to `pub(crate) fn grouped_count(value: i64) -> String {`.
+
+2. In `reader_page.rs`, import it:
+
+```rust
+use crate::routes::work_page::grouped_count;
+```
+
+3. In `normalize_imported_body`, change the signature to `fn normalize_imported_body(html: &str, work_title: Option<&str>, work_words: Option<i64>) -> String`. Immediately after the existing label loop, add:
+
+```rust
+    if let Some(total) = work_words.filter(|value| *value > 0) {
+        let marker = "<p class=\"reader-imported-meta\">Words:";
+        let replacement = format!(" {}", grouped_count(total));
+        let mut cursor = 0;
+        while let Some(relative) = out[cursor..].find(marker) {
+            let start = cursor + relative;
+            let value_start = start + marker.len();
+            let Some(value_end) = out[value_start..].find("</p>") else {
+                break;
+            };
+            let end = value_start + value_end;
+            out.replace_range(value_start..end, &replacement);
+            cursor = value_start + replacement.len();
+        }
+    }
+```
+
+4. Update every existing `ui_tests` call to pass a third argument `None`.
+
+5. In `read_unit_page`, compute the same projection the work page uses and pass it at the sanitising edge:
+
+```rust
+    let work_words: i64 = units
+        .iter()
+        .filter(|unit| unit.current_revision_id.is_some())
+        .map(|unit| unit.word_count)
+        .sum();
+```
+   and change the `normalize_imported_body(...)` call to pass `Some(work_words)` after `Some(&work.title)`.
+
+6. In `render_page`, change the Reading controls link text from `Work` to `Back to work`. Keep the href and all other links unchanged.
+
+Rerun both targeted commands from Step 1. Expected GREEN: four `ui_tests` pass and the named back-path integration test passes. Paste real output.
+
+### Step 3 — mutation proof
+
+Mutate the link text back to `Work`; the integration test must fail. Mutate the canonical replacement to the raw `total.to_string()`; the unit test must fail. Restore both byte-for-byte and paste outputs.
+
+### Step 4 — live acceptance
+
+After the final deploy, the reader at the pinned measurement URL must show an explicit `Back to work` control in Reading controls, must show no `6220` next to a server-projected `5,367`, and must still carry no site nav, points or badge. ADR 0033/0034 invariants hold.
+
+### Status
+
+Pending. Paste RED/GREEN/mutation/live output here when the card closes.
+
+---
+
 ## Later cards — ordering only
 
 Detailed steps are written immediately before starting each card, using the facts the previous card leaves in the tree.
 
-1. **UIR-12 — reader wayfinding and word-count conflict.** Add a back path without breaking ADR 0034; reconcile the work/reader word count through one projection. Targeted reader/work tests written at card start.
-2. **Final — deploy and re-score.** Fresh release build on thinkcentre, live probe with canary, same zip hash, same rubric, weighted total ≥ 8.28. Full repository gate once; then update spec, plan, roadmap, DECISIONS and handoff with the final hash and evidence path.
+1. **Final — deploy and re-score.** Fresh release build on thinkcentre, live probe with canary, same zip hash, same rubric, weighted total ≥ 8.28. Full repository gate once; then update spec, plan, roadmap, DECISIONS and handoff with the final hash and evidence path.

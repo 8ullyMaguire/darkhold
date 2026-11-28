@@ -105,6 +105,17 @@ Constraints carried into the card:
 - A malformed clock gets an honest sentence, not a panic or a fabricated date.
 - The work-page copy stays as UIR-9 shipped it; no timestamp logic is duplicated there.
 
+## UIR-12 amendment — reader wayfinding and one word count (2026-11-28)
+
+The sample reader makes the way back explicit; Darkhold currently has the work-title link in the bar and a `Work` link in Reading controls, but the re-score found no named back path. The same re-score found the work page reporting `5,367` words while an imported reader body printed `Words: 6220`. Decision: keep the Reading Room free of site chrome (ADR 0033/0034), change the existing control to say **Back to work**, and replace an imported `Words:` line with the server's own sum of readable units, formatted through the same `grouped_count` helper the work page uses.
+
+Constraints carried into the card:
+
+- No site nav, points, badges or suggestion rail enters the reader.
+- The back link keeps its existing `/works/{work_id}` href; only its label becomes explicit.
+- The stored revision stays untouched; the correction is made at render time, at the same edge where sanitising already happens.
+- No raw source count is shown when a server projection exists; when no readable unit has a count, the imported line stays named rather than being guessed.
+
 ## Ordering
 
 UIR-7 then UIR-8 first: they are already queued deviations from UIR-6 and are cheap, measurable and shared by many surfaces. UIR-9 removes hard-copy failures. UIR-10/UIR-11 address the largest weight (decision support and interaction). UIR-12 closes the reading-room wayfinding gap. Re-score only after a fresh deploy of the final code hash.
