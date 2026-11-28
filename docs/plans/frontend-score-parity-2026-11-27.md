@@ -520,11 +520,263 @@ Live grep is deferred to the final deploy and re-score, as Step 4 says.
 
 ---
 
+## UIR-10 — server-backed shortlist and compare set
+
+### Files
+
+- `frontend/src/lib/components/ShortlistTray.svelte` — new pure component.
+- `frontend/src/lib/components/ShortlistTray.test.ts` — new owning test.
+- `frontend/src/lib/components/WorkRow.svelte` — optional `shortlisted`, `signedIn`, `onshortlist` props.
+- `frontend/src/routes/Search.svelte` — reads/writes `want-to-read` through the existing API and renders the tray.
+- `frontend/src/routes/Search.test.ts` — extend existing API mock with the three reading-status functions.
+
+### Step 1 — RED: component and page tests
+
+Add to `Search.test.ts`:
+
+```ts
+const fetchWorkReadingStatus = vi.fn();
+const setWorkReadingStatus = vi.fn();
+const clearWorkReadingStatus = vi.fn();
+
+vi.mock('../lib/api', () => ({
+  searchWorks: (...args: unknown[]) => searchWorks(...args),
+  fetchSearchHistory: (...args: unknown[]) => fetchSearchHistory(...args),
+  clearSearchHistory: (...args: unknown[]) => clearSearchHistory(...args),
+  fetchWordHistogram: (...args: unknown[]) => fetchWordHistogram(...args),
+  ApiError: class ApiError extends Error { isAuthRequired = false; },
+  createCatalogueView: (...args: unknown[]) => createCatalogueView(...args),
+  createSearchAlert: (...args: unknown[]) => createSearchAlert(...args),
+  fetchWorkReadingStatus: (...args: unknown[]) => fetchWorkReadingStatus(...args),
+  setWorkReadingStatus: (...args: unknown[]) => setWorkReadingStatus(...args),
+  clearWorkReadingStatus: (...args: unknown[]) => clearWorkReadingStatus(...args),
+}));
+```
+
+Reset the three mocks in `beforeEach`: status resolves `null`; set resolves `{ status: 'want-to-read', started_at: null, finished_at: null, updated_at: '2026-11-28T00:00:00Z', version: 1 }`; clear resolves `undefined`. Add:
+
+```ts
+it('shortlists a result through the work status API and compares it', async () => {
+  searchWorks.mockResolvedValue({
+    items: [
+      {
+        work_id: 'work-1', title: 'Short Work', author_handle: 'alpha',
+        word_count: 1200, score: 7, provenance: 'hosted', status: 'live',
+      },
+      {
+        work_id: 'work-2', title: 'Long Work', author_handle: 'beta',
+        word_count: 6200, score: 8, provenance: 'referenced', status: 'live',
+      },
+    ],
+  });
+  fetchWorkReadingStatus.mockResolvedValue(null);
+
+  render(Search);
+  await fireEvent.input(screen.getByLabelText('Search query'), { target: { value: 'winter' } });
+  await fireEvent.click(screen.getByText('Search'));
+
+  await fireEvent.click(await screen.findByRole('button', { name: 'Add Short Work to shortlist' }));
+  expect(setWorkReadingStatus).toHaveBeenCalledWith('work-1', 'want-to-read');
+
+  const table = await screen.findByRole('table', { name: 'Compare shortlisted works' });
+  expect(table.textContent).toContain('Short Work');
+  expect(table.textContent).toContain('1,200');
+  expect(table.textContent).toContain('Reference only · text not held');
+});
+```
+
+Create `ShortlistTray.test.ts` with a signed-out case:
+
+```ts
+import { render, screen } from '@testing-library/svelte';
+import { describe, expect, it, vi } from 'vitest';
+import ShortlistTray from './ShortlistTray.svelte';
+
+describe('ShortlistTray', () => {
+  it('explains the signed-out empty state without touching localStorage', () => {
+    const setItem = vi.spyOn(Storage.prototype, 'setItem');
+    render(ShortlistTray, { props: { works: [], signedIn: false } });
+    expect(screen.getByText(/Sign in to keep a shortlist\. Nothing is saved on this device\./)).toBeTruthy();
+    expect(setItem).not.toHaveBeenCalled();
+    setItem.mockRestore();
+  });
+});
+```
+
+Expected RED: `ShortlistTray.svelte` cannot be resolved and the Search page has no shortlist button. Paste the real Vitest lines before implementing.
+
+Run only:
+
+```sh
+ssh thinkcentre 'cd /personal/documents/code/rust/darkhold/frontend && node node_modules/vitest/vitest.mjs run src/lib/components/ShortlistTray.test.ts src/routes/Search.test.ts'
+```
+
+### Step 2 — GREEN: component, row and page wiring
+
+Create `ShortlistTray.svelte`:
+
+```svelte
+<script lang="ts">
+  import type { SearchResult } from '../api';
+
+  interface Props {
+    works: SearchResult[];
+    signedIn: boolean;
+    note?: string;
+    onremove?: (workId: string) => void;
+  }
+  let { works, signedIn, note = '', onremove }: Props = $props();
+
+  function words(value: number): string {
+    return value.toLocaleString('en-US');
+  }
+
+  function availability(work: SearchResult): string {
+    switch (work.provenance) {
+      case 'hosted': return 'Readable here';
+      case 'hosted_locked': return 'Hosted, access needed';
+      case 'referenced': return 'Reference only · text not held';
+      default: return 'source unmeasured';
+    }
+  }
+</script>
+
+<section class="shortlist" aria-labelledby="shortlist-title">
+  <h2 id="shortlist-title">Shortlist</h2>
+  {#if !signedIn}
+    <p>Sign in to keep a shortlist. Nothing is saved on this device.</p>
+  {:else if works.length === 0}
+    <p>No works shortlisted yet. Use “Shortlist” on a result to add one.</p>
+  {:else}
+    <ol class="shortlist-items">
+      {#each works as work (work.work_id)}
+        <li>
+          <a href={`/works/${work.work_id}`}>{work.title}</a>
+          <span>{words(work.word_count)} words</span>
+          <button
+            type="button"
+            aria-label={`Remove ${work.title} from shortlist`}
+            onclick={() => onremove?.(work.work_id)}
+          >Remove</button>
+        </li>
+      {/each}
+    </ol>
+    <div class="compare-scroll">
+      <table>
+        <caption>Compare shortlisted works</caption>
+        <thead>
+          <tr>
+            <th scope="col">Fact</th>
+            {#each works as work (work.work_id)}<th scope="col">{work.title}</th>{/each}
+          </tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">Author</th>{#each works as work (work.work_id)}<td>{work.author_handle}</td>{/each}</tr>
+          <tr><th scope="row">Words</th>{#each works as work (work.work_id)}<td>{words(work.word_count)}</td>{/each}</tr>
+          <tr><th scope="row">Availability</th>{#each works as work (work.work_id)}<td>{availability(work)}</td>{/each}</tr>
+        </tbody>
+      </table>
+    </div>
+    {#if note}<p class="shortlist-note">{note}</p>{/if}
+  {/if}
+</section>
+
+<style>
+  .shortlist { margin: var(--space-5) 0; padding: var(--space-3); border: 1px solid var(--row-rule); }
+  .shortlist-items { list-style: none; margin: 0 0 var(--space-3); padding: 0; }
+  .shortlist-items li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-1) 0; }
+  .shortlist-items button { min-height: 44px; min-width: 44px; }
+  .compare-scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: var(--text-sm); }
+  caption { text-align: left; font-weight: 600; margin-bottom: var(--space-2); }
+  th, td { border-bottom: 1px solid var(--row-rule); padding: var(--space-1) var(--space-2); text-align: left; white-space: nowrap; }
+  .shortlist-note { color: var(--text-3); margin: var(--space-2) 0 0; }
+</style>
+```
+
+In `WorkRow.svelte`, add optional props `shortlisted = false`, `signedIn = false`, `onshortlist?: (next: boolean) => void`, and inside `<p class="facts">` after the availability span:
+
+```svelte
+{#if signedIn}
+  <button
+    type="button"
+    class="shortlist-button"
+    aria-pressed={shortlisted ? 'true' : 'false'}
+    aria-label={`${shortlisted ? 'Remove' : 'Add'} ${title} ${shortlisted ? 'from' : 'to'} shortlist`}
+    onclick={() => onshortlist?.(!shortlisted)}
+  >{shortlisted ? 'On shortlist' : 'Shortlist'}</button>
+{/if}
+```
+
+Add `.facts .shortlist-button { min-height:44px;min-width:44px; }` to its style block. Do not change the title link, provenance words, or status words.
+
+In `Search.svelte`, import `clearWorkReadingStatus`, `fetchWorkReadingStatus`, `setWorkReadingStatus`, `type SearchResult` and `ShortlistTray`. Add state:
+
+```ts
+  let shortlistedIds = $state<string[]>([]);
+  let shortlistNote = $state('');
+  let signedIn = $derived(session.isSignedIn);
+```
+
+After `results = hits` in `runSearch`, call `void loadShortlist()`. Add:
+
+```ts
+  async function loadShortlist() {
+    if (!signedIn || !results) { shortlistedIds = []; return; }
+    const ids = results.items.map((item) => item.work_id);
+    const checks = await Promise.all(
+      ids.map((id) => fetchWorkReadingStatus(id).catch(() => null)),
+    );
+    shortlistedIds = ids.filter((_, index) => checks[index]?.status === 'want-to-read');
+  }
+
+  async function toggleShortlist(work: SearchResult, next: boolean) {
+    if (!signedIn) return;
+    if (next && !shortlistedIds.includes(work.work_id) && shortlistedIds.length >= 4) {
+      shortlistNote = 'Four works is the comparison limit. Remove one before adding another.';
+      return;
+    }
+    shortlistNote = '';
+    if (next) await setWorkReadingStatus(work.work_id, 'want-to-read');
+    else await clearWorkReadingStatus(work.work_id);
+    shortlistedIds = next
+      ? [...shortlistedIds, work.work_id]
+      : shortlistedIds.filter((id) => id !== work.work_id);
+  }
+
+  let shortlistedWorks = $derived(
+    results?.items.filter((item) => shortlistedIds.includes(item.work_id)) ?? [],
+  );
+```
+
+Pass `shortlisted={shortlistedIds.includes(item.work_id)}`, `{signedIn}` and `onshortlist={(next) => void toggleShortlist(item, next)}` to each `WorkRow`. Render `<ShortlistTray works={shortlistedWorks} {signedIn} note={shortlistNote} onremove={(id) => void toggleShortlist({ work_id: id, title: '', author_handle: '', word_count: 0, score: 0 }, false)} />` above `Results`. The remove path only needs `work_id`; no invented metadata is displayed.
+
+Expected GREEN:
+
+```sh
+node node_modules/vitest/vitest.mjs run src/lib/components/ShortlistTray.test.ts src/routes/Search.test.ts
+```
+
+Expected: both files pass, 0 failed. Paste the real counts.
+
+### Step 3 — mutation proof
+
+Mutate the signed-out sentence to `Sign in to save works.`; `ShortlistTray.test.ts` must fail. Mutate `setWorkReadingStatus(work.work_id, 'want-to-read')` to `setWorkReadingStatus(work.work_id, 'reading')`; the Search test must fail. Restore both byte-for-byte and paste outputs.
+
+### Step 4 — live acceptance
+
+After the final deploy, a signed-in probe must show one shortlist button per result, a `Compare shortlisted works` table after one click, and a persisted row after reload. A signed-out probe must show the exact empty-state sentence and no localStorage writes. XW-1 and the Polaris bar stay untouched.
+
+### Status
+
+Pending. Paste RED/GREEN/mutation/live output here when the card closes.
+
+---
+
 ## Later cards — ordering only
 
 Detailed steps are written immediately before starting each card, using the facts the previous card leaves in the tree.
 
-1. **UIR-10 — shortlist/compare set.** Add a real product-backed store and a signed-out honest empty state; do not enable XW-1 or localStorage mocks. Targeted test names and paths written at card start.
-2. **UIR-11 — apply named search constraints.** Make `warning`, `availability` and `reading-status` filter, or retain the explicit not-applied sentence; humanize raw ISO timestamps here, not in UIR-9. Targeted test: `cargo test -p darkhold-app --test search_page`.
-3. **UIR-12 — reader wayfinding and word-count conflict.** Add a back path without breaking ADR 0034; reconcile the work/reader word count through one projection. Targeted reader/work tests written at card start.
-4. **Final — deploy and re-score.** Fresh release build on thinkcentre, live probe with canary, same zip hash, same rubric, weighted total ≥ 8.28. Full repository gate once; then update spec, plan, roadmap, DECISIONS and handoff with the final hash and evidence path.
+1. **UIR-11 — apply named search constraints.** Make `warning`, `availability` and `reading-status` filter, or retain the explicit not-applied sentence; humanize raw ISO timestamps here, not in UIR-9. Targeted test: `cargo test -p darkhold-app --test search_page`.
+2. **UIR-12 — reader wayfinding and word-count conflict.** Add a back path without breaking ADR 0034; reconcile the work/reader word count through one projection. Targeted reader/work tests written at card start.
+3. **Final — deploy and re-score.** Fresh release build on thinkcentre, live probe with canary, same zip hash, same rubric, weighted total ≥ 8.28. Full repository gate once; then update spec, plan, roadmap, DECISIONS and handoff with the final hash and evidence path.

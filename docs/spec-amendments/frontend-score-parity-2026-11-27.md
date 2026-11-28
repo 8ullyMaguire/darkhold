@@ -83,6 +83,17 @@ Accepted copy decisions:
 
 Acceptance is a targeted `work_page` test, canonical RED/GREEN plus a mutation that restores the placeholder, and a live grep after the final deploy.
 
+## UIR-10 amendment — compare/shortlist set (2026-11-28)
+
+The re-score found no real compare/shortlist set. Decision: reuse the existing server-backed `want-to-read` reading status on `/works/{id}/reading-status` as the shortlist. It is already per-account, persisted, and keyed by work id; no new table, migration or endpoint is needed. In the UI the control says **Shortlist** / **On shortlist**, and the tray says what the store means.
+
+Constraints carried into the card:
+
+- Signed-in readers can shortlist at most four works from the current result set; removal writes `DELETE /works/{id}/reading-status`.
+- The compare table shows author, words and availability from facts already on the result row. It never invents a ranking, a pairwise vote or `NO VERDICT` (XW-1 stays parked).
+- Signed-out readers see `Sign in to keep a shortlist. Nothing is saved on this device.` No localStorage is read or written.
+- The tray is a pure Svelte component; the owning tests are Vitest files only. No Rust route changes.
+
 ## Ordering
 
 UIR-7 then UIR-8 first: they are already queued deviations from UIR-6 and are cheap, measurable and shared by many surfaces. UIR-9 removes hard-copy failures. UIR-10/UIR-11 address the largest weight (decision support and interaction). UIR-12 closes the reading-room wayfinding gap. Re-score only after a fresh deploy of the final code hash.
