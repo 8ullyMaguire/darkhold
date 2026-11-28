@@ -518,3 +518,16 @@ Final live DOM after `24e5b2cd`: More panel `y=8 height=684 bottom=692` in a 700
 - `App.test.ts` on thinkcentre: `Test Files 1 passed (1)`, `Tests 17 passed (17)`, `VITEST_EXIT=0`.
 - Canonical Rust for both checkpoints: `uir1_nav_tests` `test result: ok. 3 passed; 0 failed`, `LIB_EXIT=0`; `work_page` `test result: ok. 7 passed; 0 failed`, `WORK_EXIT=0`.
 - Canonical mutant for UIR-7: `2 passed; 1 failed`, `MUT_LIB_EXIT=101`; `min-width:2.75rem` restored byte-for-byte.
+
+## 2026-11-28 — gate timing decision
+
+Owner choice: finish UIR-9 first, then run the one full `scripts/gate.sh all` at the final frontend-parity checkpoint. The UIR-0..6 code, deploy and 1440/390 canary-valid DOM proof are complete, but no full-gate green was recorded for that series (the baseline run was killed as a linker deadlock). Do not run the gate now: the tree carries the uncommitted UIR-9 RED test and a cargo arm is live. Spec `docs/spec-amendments/frontend-score-parity-2026-11-27.md`, plans `docs/plans/ui-refactor-from-skeleton-2026-11-26.md` and `docs/plans/frontend-score-parity-2026-11-27.md`.
+
+## 2026-11-28 — frontend parity UIR-9 checkpoint
+
+- Hosted provenance now says `Readable here — this instance holds the text.`; the placeholder sentence is gone from the rendered work page.
+- Absent facts collect into one exact `<dt>Facts not measured</dt>` row; raw repeated `<dd>unmeasured</dd>` cells are gone.
+- Source probe: RED `failed=5`, GREEN `failed=0`. Canonical RED: `6 passed; 2 failed`, `RED_EXIT=101`.
+- Canonical GREEN: `8 passed; 0 failed`, `GREEN_EXIT=0`; the first post-implementation run failed only because the plan's fact-order expectation was wrong, and the assertion was corrected to array order.
+- Mutation 1: `7 passed; 1 failed`, `MUT1_EXIT=101`, restored. Weak mutation 2 passed (`8 passed`, `MUT2_EXIT=0`); it was rejected, the assertion tightened to `<dt>Facts not measured</dt>`, and rerun mutant gave `5 passed; 3 failed`, `MUT2_EXIT=101`, restored.
+- Live grep deferred to the final deploy/re-score. Full gate remains deferred to the parity final by owner decision.

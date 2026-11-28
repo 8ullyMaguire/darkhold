@@ -227,7 +227,7 @@ async fn a_public_work_renders_as_a_readable_document() {
         "Avoid this if",
         "Biggest unknown",
         "Export work",
-        "unmeasured",
+        "Facts not measured",
     ] {
         assert!(
             body.contains(label),
@@ -267,6 +267,37 @@ async fn a_public_work_renders_as_a_readable_document() {
         "every readable unit is listed: {body}"
     );
     test_support::assert_no_empty_section(&body, "work page");
+}
+
+#[tokio::test]
+async fn a_work_page_names_absent_facts_once_and_uses_a_real_provenance_sentence() {
+    let harness = Harness::new("honest-copy").await;
+    harness.seed().await;
+    let mut client = harness.client();
+
+    let (status, body) = client.get(&format!("/works/{PUBLIC_WORK}")).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert!(
+        !body.contains("The text is here."),
+        "the hosted sentence must state a fact, not a placeholder: {body}"
+    );
+    assert!(
+        body.contains("Readable here — this instance holds the text."),
+        "hosted provenance must use the product's availability words: {body}"
+    );
+    assert_eq!(
+        body.matches(">unmeasured<").count(),
+        0,
+        "absent facts must be collected into one named line, not fake values: {body}"
+    );
+    assert!(
+        body.contains("<dt>Facts not measured</dt>"),
+        "one exact named row must own the absent facts: {body}"
+    );
+    assert!(
+        body.contains("source, last source update, warnings, relationships, characters not measured here."),
+        "every absent fixture fact must be named once: {body}"
+    );
 }
 
 #[tokio::test]

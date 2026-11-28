@@ -429,3 +429,7 @@ Decision: the 44px rule is asserted as source text and rendered DOM, not left to
 ## 2026-11-27 — frontend parity UIR-8: landmarks are named, not implied
 
 Decision: the two responsive SPA nav landmarks are both named `Darkhold`; CSS exposes only one per viewport, so the live instrument counts visible navs rather than raw DOM nodes. Server-rendered documents now emit a no-script skip link before the site nav and point it at a real `<main>`; both public and withheld work pages carry that landmark. Rejected: a third nav landmark, putting site links inside the injected Polaris chrome, and a skip link with no target. Spec `docs/spec-amendments/frontend-score-parity-2026-11-27.md`, plan `docs/plans/frontend-score-parity-2026-11-27.md`.
+
+## 2026-11-28 — frontend parity UIR-9: absent facts are named once
+
+Decision: hosted provenance renders `Readable here — this instance holds the text.` in both the sentence and the dossier evidence row; `The text is here.` no longer ships. Absent facts are collected into one `Facts not measured` row instead of five raw `unmeasured` cells. Rejected: printing the placeholder, inventing a source, and a substring assertion that accepted `Facts not measuredx` as a pass — the assertion was tightened to the exact `<dt>`. Rejected: moving search-page timestamp humanising into this card; it is recorded for UIR-11. Spec `docs/spec-amendments/frontend-score-parity-2026-11-27.md`, plan `docs/plans/frontend-score-parity-2026-11-27.md`.

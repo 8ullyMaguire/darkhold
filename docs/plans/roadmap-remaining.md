@@ -46,7 +46,9 @@ table below and not counted as open roadmap requirements. Do not start ranking f
 | UIR-7 | Bring every standalone control to at least 44x44 | Implemented: `justify-content:center`, `min-width:2.75rem` and `min-height:44px` on server nav links; `.sort-control` 44px; both theme selects use `theme-control`; source contract RED 2 failures -> GREEN 0, mutants red/restored, `App.test.ts 16/16`; canonical `uir1_nav_tests 3/3`, `LIB_EXIT=0`; canonical mutant `2 passed/1 failed`, `MUT_LIB_EXIT=101`, restored |
 | UIR-8 | Emit one active Darkhold nav on SPA surfaces | Implemented: both responsive shell navs named Darkhold, skip link before the server nav, real `<main>` on both work-page branches; source contract RED 6 failures -> GREEN 0, mutants red/restored, `App.test.ts 17/17`; canonical `work_page 7/7`, `WORK_EXIT=0` |
 
-Order: UIR-0 through UIR-6 done. UIR-7 and UIR-8 are the live deviations from UIR-6 and come next. A docs-only commit does not start the queue.
+| UIR-9 | No placeholder text or raw sentinel rows on work pages | Implemented: hosted provenance says `Readable here — this instance holds the text.`; absent facts collect into one exact `<dt>Facts not measured</dt>` row; source probe RED 5 failures -> GREEN 0; canonical RED `6 passed/2 failed`, GREEN `8 passed`, mutation 1 `7 passed/1 failed`, weak mutation 2 caught and replaced, tightened mutation 2 `5 passed/3 failed`; all restored |
+
+Order: UIR-0 through UIR-9 done. UIR-10/UIR-11/UIR-12 remain. A docs-only commit does not start the queue.
 
 | # | done step | gate output | commit |
 | --- | --- | --- | --- |

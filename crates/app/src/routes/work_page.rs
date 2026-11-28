@@ -246,7 +246,7 @@ async fn document(state: &AppState, work: &darkhold_db::content::Work) -> Respon
         .copied()
         .unwrap_or(Provenance::Known);
     let sentence = match word {
-        Provenance::Hosted => "The text is here.",
+        Provenance::Hosted => "Readable here — this instance holds the text.",
         Provenance::HostedLocked => "The text is held by this instance.",
         Provenance::Referenced => "This instance catalogues the work; the text is not stored here.",
         Provenance::Known => "Catalogued here; no text yet.",
@@ -301,25 +301,41 @@ async fn document(state: &AppState, work: &darkhold_db::content::Work) -> Respon
     } else {
         readable.len().to_string()
     };
-    let facts: [(&str, &str); 11] = [
-        ("Source", "unmeasured"),
-        ("Last source update", "unmeasured"),
-        ("Words", &length_words),
-        ("Parts", &parts_words),
-        ("Completion", &completion),
-        ("Rating", &rating),
-        ("Warnings", &warning_words),
-        ("Relationships", &relationship_words),
-        ("Characters", &character_words),
-        ("Availability", availability),
-        ("Evidence", sentence),
-    ];
     page.open("section", &[("class", "dossier")]);
     page.open("h2", &[]).text("Work facts").close("h2");
     page.open("dl", &[]);
+    let facts: [(&str, Option<String>); 11] = [
+        ("Source", None),
+        ("Last source update", None),
+        ("Words", Some(length_words)),
+        ("Parts", Some(parts_words)),
+        ("Completion", Some(completion.clone())),
+        ("Rating", Some(rating)),
+        ("Warnings", (!warnings.is_empty()).then(|| warning_words)),
+        ("Relationships", (!relationships.is_empty()).then(|| relationship_words)),
+        ("Characters", (!characters.is_empty()).then(|| character_words)),
+        ("Availability", Some(availability.to_string())),
+        ("Evidence", Some(sentence.to_string())),
+    ];
+    let mut measured: Vec<(&str, String)> = Vec::new();
+    let mut missing: Vec<&str> = Vec::new();
     for (label, value) in facts {
+        match value {
+            Some(value) => measured.push((label, value)),
+            None => missing.push(label),
+        }
+    }
+    if !missing.is_empty() {
+        let listed = missing
+            .iter()
+            .map(|label| label.to_lowercase())
+            .collect::<Vec<_>>()
+            .join(", ");
+        measured.push(("Facts not measured", format!("{listed} not measured here.")));
+    }
+    for (label, value) in measured {
         page.open("dt", &[]).text(label).close("dt");
-        page.open("dd", &[]).text(value).close("dd");
+        page.open("dd", &[]).text(&value).close("dd");
     }
     page.close("dl");
 

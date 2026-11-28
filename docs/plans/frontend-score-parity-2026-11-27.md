@@ -457,7 +457,66 @@ After the final deploy only: `curl -s https://darkhold.polarisocial.xyz/works/<p
 
 ### Status
 
-Pending. Paste RED/GREEN/mutation/live output here when the card closes.
+Closed 2026-11-28. Implementation and evidence below; first mutation that did not redden is recorded rather than hidden.
+
+```text
+# Canonical RED — before implementation:
+test a_work_page_names_absent_facts_once_and_uses_a_real_provenance_sentence ... FAILED
+test a_public_work_renders_as_a_readable_document ... FAILED
+test result: FAILED. 6 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 86.61s
+RED_EXIT=101
+
+# Source probe RED before implementation:
+FAIL: no placeholder sentence
+FAIL: hosted sentence carries availability
+FAIL: missing facts use one row
+FAIL: no raw Source unmeasured cell
+FAIL: no raw Last source update cell
+UIR9_COPY_RED; failed=5
+UIR9_PROBE_EXIT=1
+
+# Source probe after implementation:
+PASS: no placeholder sentence
+PASS: hosted sentence carries availability
+PASS: missing facts use one row
+PASS: no raw Source unmeasured cell
+PASS: no raw Last source update cell
+UIR9_COPY_GREEN; failed=0
+UIR9_PROBE_EXIT=0
+
+# First canonical attempt after implementation:
+test result: FAILED. 7 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 79.91s
+GREEN_EXIT=101
+# Cause: plan's expected fact order was wrong. The code emits array order
+# "warnings, relationships, characters"; the assertion expected "warnings, characters, relationships".
+# Assertion corrected to the real order; production code unchanged.
+
+# Canonical GREEN:
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 55.73s
+GREEN_EXIT=0
+
+# Mutation 1 — hosted sentence -> "The text is here.":
+test result: FAILED. 7 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 94.78s
+MUT1_EXIT=101
+# Restored byte-for-byte.
+
+# Weak mutation 2 — "Facts not measured" -> "Facts not measuredx":
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 28.42s
+MUT2_EXIT=0
+# Not accepted as evidence: body.contains("Facts not measured") matched the prefix.
+# Assertion tightened to body.contains("<dt>Facts not measured</dt>"); code restored.
+
+# Canonical GREEN with tightened assertion:
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 55.73s
+GREEN_EXIT=0
+
+# Mutation 2 rerun with tightened assertion:
+test result: FAILED. 5 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 324.03s
+MUT2_EXIT=101
+# Restored byte-for-byte; GREEN above applies to the restored file.
+```
+
+Live grep is deferred to the final deploy and re-score, as Step 4 says.
 
 ---
 
@@ -465,8 +524,7 @@ Pending. Paste RED/GREEN/mutation/live output here when the card closes.
 
 Detailed steps are written immediately before starting each card, using the facts the previous card leaves in the tree.
 
-1. **UIR-9 — honest work-page copy.** Remove both `The text is here.` strings from `work_page.rs`; print the accepted degraded sentence or a real provenance sentence; collapse repeated raw `unmeasured` rows into one named `Facts not measured` line; humanize raw ISO timestamps. Targeted test: `cargo test -p darkhold-app --test work_page`.
-2. **UIR-10 — shortlist/compare set.** Add a real product-backed store and a signed-out honest empty state; do not enable XW-1 or localStorage mocks. Targeted test names and paths written at card start.
-3. **UIR-11 — apply named search constraints.** Make `warning`, `availability` and `reading-status` filter, or retain the explicit not-applied sentence. Targeted test: `cargo test -p darkhold-app --test search_page`.
-4. **UIR-12 — reader wayfinding and word-count conflict.** Add a back path without breaking ADR 0034; reconcile the work/reader word count through one projection. Targeted reader/work tests written at card start.
-5. **Final — deploy and re-score.** Fresh release build on thinkcentre, live probe with canary, same zip hash, same rubric, weighted total ≥ 8.28. Full repository gate once; then update spec, plan, roadmap, DECISIONS and handoff with the final hash and evidence path.
+1. **UIR-10 — shortlist/compare set.** Add a real product-backed store and a signed-out honest empty state; do not enable XW-1 or localStorage mocks. Targeted test names and paths written at card start.
+2. **UIR-11 — apply named search constraints.** Make `warning`, `availability` and `reading-status` filter, or retain the explicit not-applied sentence; humanize raw ISO timestamps here, not in UIR-9. Targeted test: `cargo test -p darkhold-app --test search_page`.
+3. **UIR-12 — reader wayfinding and word-count conflict.** Add a back path without breaking ADR 0034; reconcile the work/reader word count through one projection. Targeted reader/work tests written at card start.
+4. **Final — deploy and re-score.** Fresh release build on thinkcentre, live probe with canary, same zip hash, same rubric, weighted total ≥ 8.28. Full repository gate once; then update spec, plan, roadmap, DECISIONS and handoff with the final hash and evidence path.
