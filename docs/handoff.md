@@ -510,3 +510,11 @@ Final live DOM after `24e5b2cd`: More panel `y=8 height=684 bottom=692` in a 700
 - Baseline `scripts/gate.sh all` was killed as a confirmed `futex_do_wait` linker deadlock at load 70, not reported as a gate result.
 - Canonical `cargo test -p darkhold-app --lib uir1_nav_tests` was SIGTERMed (`UIR7_RED_EXIT=143`) before test output on two attempts; no cargo GREEN is claimed. It will run together with UIR-8's Rust tests.
 - New spec/plan: `docs/spec-amendments/frontend-score-parity-2026-11-27.md`, `docs/plans/frontend-score-parity-2026-11-27.md`.
+
+## 2026-11-27 — frontend parity UIR-8 checkpoint
+
+- Named both responsive SPA nav landmarks `Darkhold`; added a no-script skip link before the server nav and a real `<main>` around both work-page branches.
+- Source probe: RED `failed=6`, GREEN `failed=0`; `href="#not-main"` mutant went RED `failed=1`; desktop-label mutant gave `expected 1 to be 2`; both restored.
+- `App.test.ts` on thinkcentre: `Test Files 1 passed (1)`, `Tests 17 passed (17)`, `VITEST_EXIT=0`.
+- Canonical Rust for both checkpoints: `uir1_nav_tests` `test result: ok. 3 passed; 0 failed`, `LIB_EXIT=0`; `work_page` `test result: ok. 7 passed; 0 failed`, `WORK_EXIT=0`.
+- Canonical mutant for UIR-7: `2 passed; 1 failed`, `MUT_LIB_EXIT=101`; `min-width:2.75rem` restored byte-for-byte.

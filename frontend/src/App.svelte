@@ -417,7 +417,7 @@ import { Button } from '@polaris/ui';
       scrolling row. The row hid its own scrollbar, so the destinations past the
       fold were invisible rather than merely cramped.
     -->
-    <nav class="desktop" aria-label="Main">
+    <nav class="desktop" aria-label="Darkhold">
       {#each primaryNav as item (item.href)}
         <a
           href={item.href}
@@ -550,7 +550,7 @@ import { Button } from '@polaris/ui';
   </div>
 
   <!-- Mobile navigation: the same filtered four destinations, More, and an account door. -->
-  <nav class="mobile" aria-label="Main">
+  <nav class="mobile" aria-label="Darkhold">
     {#each primaryNav as item (item.href)}
       <a
         href={item.href}

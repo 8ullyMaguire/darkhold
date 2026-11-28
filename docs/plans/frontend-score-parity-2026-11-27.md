@@ -164,12 +164,19 @@ Tests  1 failed | 15 skipped (16)
 MUT_APP_EXIT=1
 # Restored byte-for-byte.
 
-# Canonical Rust attempts:
-UIR7_RED_EXIT=143       # SIGTERM before test output, load 54–70
-# Second foreground attempt also timed out during linking; no fabricated GREEN.
+# Canonical Rust (after combined UIR-7/UIR-8 edits, before mutant):
+test routes::document::uir1_nav_tests::site_nav_links_have_square_hit_boxes ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 306 filtered out; finished in 2.13s
+LIB_EXIT=0
+
+# Canonical mutant — min-width:2.75rem -> 1.75rem:
+test routes::document::uir1_nav_tests::site_nav_links_have_square_hit_boxes FAILED
+test result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 306 filtered out; finished in 2.34s
+MUT_LIB_EXIT=101
+# Restored byte-for-byte; GREEN above applies to the restored file.
 ```
 
-The probe file is scratch-only (`~/.hermes/profiles/coding/cache/scratch/dh-rescore-2026-11-27/uir7_css_probe.py`); the committed Rust test asserts the same contract and has not been claimed green.
+The probe file is scratch-only (`~/.hermes/profiles/coding/cache/scratch/dh-rescore-2026-11-27/uir7_css_probe.py`); the committed Rust test asserts the same contract and is green above. The earlier SIGTERMed attempts (`UIR7_RED_EXIT=143`) are not used as evidence.
 
 ---
 
@@ -272,7 +279,57 @@ After deploy, run the pinned probe at 390 and 1440. Report **visible** Darkhold 
 
 ### Status
 
-_(_pending; paste RED/GREEN/mutation/live output here when the card closes.)_
+Implemented; source-contract and SPA tests green, mutations red. Canonical Rust tests are running in the same checkpoint as UIR-7.
+
+Execution evidence (2026-11-27):
+
+```
+# RED — source contract before edits:
+FAIL: server shell emits skip link
+FAIL: server shell styles skip link
+FAIL: public work has main landmark
+FAIL: desktop nav is Darkhold
+FAIL: mobile nav is Darkhold
+FAIL: no Main-labelled shell nav
+UIR8_CONTRACT_RED; failed=6
+UIR8_PROBE_EXIT=1
+
+# GREEN — after edits:
+PASS: server shell emits skip link
+PASS: server shell styles skip link
+PASS: public work has main landmark
+PASS: desktop nav is Darkhold
+PASS: mobile nav is Darkhold
+PASS: no Main-labelled shell nav
+UIR8_CONTRACT_GREEN; failed=0
+UIR8_PROBE_EXIT=0
+
+# SPA test on thinkcentre:
+✓ src/App.test.ts (17 tests) 2076ms
+Test Files  1 passed (1)
+     Tests  17 passed (17)
+VITEST_EXIT=0
+
+# Mutation 1 — href="#main" -> "#not-main":
+FAIL: server shell emits skip link
+UIR8_CONTRACT_RED; failed=1
+MUT_UIR8_EXIT=1
+# Restored byte-for-byte.
+
+# Mutation 2 — desktop nav label -> "Main":
+× application shell > names both responsive shell navs as Darkhold
+  → expected 1 to be 2
+Tests  1 failed | 16 skipped (17)
+MUT_NAV_EXIT=1
+# Restored byte-for-byte.
+
+# Canonical Rust:
+test a_server_document_has_a_skip_link_to_a_real_main ... ok
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 48.95s
+WORK_EXIT=0
+```
+
+The two responsive SPA nav landmarks are both named Darkhold; CSS hides one per viewport, so the live probe counts **visible** navs rather than raw DOM nodes.
 
 ---
 

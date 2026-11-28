@@ -164,6 +164,14 @@ describe('application shell', () => {
     expect(document.getElementById('theme-select-anon')?.classList.contains('theme-control')).toBe(true);
   });
 
+  it('names both responsive shell navs as Darkhold', () => {
+    mockShell(false);
+    render(App);
+
+    expect(document.querySelectorAll('nav[aria-label="Darkhold"]').length).toBe(2);
+    expect(document.querySelectorAll('nav[aria-label="Main"]').length).toBe(0);
+  });
+
   it('offers the concierge queue in the navigation', async () => {
     // Mutation M3 in the wiring proof: removing the nav entry left all 45 tests
     // green, because a page can be reachable by URL and still be unreachable by a

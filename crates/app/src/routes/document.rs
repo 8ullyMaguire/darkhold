@@ -36,6 +36,9 @@ pub(crate) const SITE_NAV_CSS: &str = "nav.site-nav{display:flex;flex-wrap:wrap;
  .doc .sort-control{min-height:44px;padding:0 var(--space-2)}\
  nav.site-nav .site-nav-account{margin-left:auto;border:1px solid var(--border-subtle,rgba(128,128,128,.35));\
  padding:0 var(--space-3)}\
+ .doc>a.skip-link{position:absolute;left:var(--space-3,1rem);top:-4rem;z-index:20;\
+ padding:.5rem .75rem;background:var(--color-bg,white);color:var(--text-primary,inherit)}\
+ .doc>a.skip-link:focus{top:var(--space-2,.5rem)}\
  @media(max-width:600px){nav.site-nav{gap:var(--space-2);padding:var(--space-2) var(--space-3)}}\n";
 
 /// The document frame. Callers open their content, then close `body` and `html` themselves.
@@ -131,6 +134,9 @@ pub(crate) fn shell_active(
         "body",
         &[("class", "doc"), ("data-darkhold-has-search", "false")],
     );
+    page.open("a", &[("class", "skip-link"), ("href", "#main")])
+        .text("Skip to content")
+        .close("a");
     emit_site_nav(&mut page, active);
     page.open("p", &[("class", "site")])
         .open("a", &[("href", "/")])

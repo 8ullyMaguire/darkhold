@@ -181,6 +181,7 @@ async fn document(state: &AppState, work: &darkhold_db::content::Work) -> Respon
         Some(work.summary.as_str()),
     );
 
+    page.open("main", &[]);
     page.open("article", &[("class", "work")]);
     page.open("h1", &[]).text(&work.title).close("h1");
 
@@ -481,6 +482,7 @@ async fn document(state: &AppState, work: &darkhold_db::content::Work) -> Respon
     }
 
     page.close("article");
+    page.close("main");
     page.close("body");
     page.close("html");
     docs::page_response(page)
@@ -497,6 +499,7 @@ async fn withheld(state: &AppState, work: &darkhold_db::content::Work) -> Respon
         Some("/discover"),
         Some(work.summary.as_str()),
     );
+    page.open("main", &[]);
     page.open("article", &[("class", "work")]);
     page.open("h1", &[]).text(&work.title).close("h1");
     page.open("p", &[("class", "held")])
@@ -517,6 +520,7 @@ async fn withheld(state: &AppState, work: &darkhold_db::content::Work) -> Respon
         .close("a")
         .close("p");
     page.close("article");
+    page.close("main");
     page.close("body");
     page.close("html");
     docs::page_response(page)

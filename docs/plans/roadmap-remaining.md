@@ -43,8 +43,8 @@ table below and not counted as open roadmap requirements. Do not start ranking f
 | UIR-5 | Honest absent/degraded/conflict/module-off copy | Done in `d652c834`: copy deck `14/14`, `cargo check` exit 0, exact-word grep only comments/identifiers; no product-facing `coming soon` or `locked` |
 | UIR-6 | Live DOM proof at 1440 and 390 with validated contrast canary | Measured at `0.1.0+98f64f3f`: 0 overflow, 0 contrast failures, canary VALID at both widths, availability words on rendered rows, reader opacity floor 0.62. Deviations queued below; JSON+PNG in `docs/audits/uir6-2026-11-27/` |
 
-| UIR-7 | Bring every standalone control to at least 44x44 | Implemented: `justify-content:center`, `min-width:2.75rem` and `min-height:44px` on server nav links; `.sort-control` 44px; both theme selects use `theme-control`; source contract RED 2 failures -> GREEN 0, mutants red/restored, `App.test.ts 16/16`. Canonical cargo run still pending after load-induced SIGTERM/link stalls |
-| UIR-8 | Emit one active Darkhold nav on SPA surfaces | Next: `/arena` and `/library` had `nav=0`; `/`, `/search` and work had `nav=1` with one active item; add a skip link to server-rendered pages while there |
+| UIR-7 | Bring every standalone control to at least 44x44 | Implemented: `justify-content:center`, `min-width:2.75rem` and `min-height:44px` on server nav links; `.sort-control` 44px; both theme selects use `theme-control`; source contract RED 2 failures -> GREEN 0, mutants red/restored, `App.test.ts 16/16`; canonical `uir1_nav_tests 3/3`, `LIB_EXIT=0`; canonical mutant `2 passed/1 failed`, `MUT_LIB_EXIT=101`, restored |
+| UIR-8 | Emit one active Darkhold nav on SPA surfaces | Implemented: both responsive shell navs named Darkhold, skip link before the server nav, real `<main>` on both work-page branches; source contract RED 6 failures -> GREEN 0, mutants red/restored, `App.test.ts 17/17`; canonical `work_page 7/7`, `WORK_EXIT=0` |
 
 Order: UIR-0 through UIR-6 done. UIR-7 and UIR-8 are the live deviations from UIR-6 and come next. A docs-only commit does not start the queue.
 

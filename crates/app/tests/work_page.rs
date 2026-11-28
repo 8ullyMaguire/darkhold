@@ -270,6 +270,19 @@ async fn a_public_work_renders_as_a_readable_document() {
 }
 
 #[tokio::test]
+async fn a_server_document_has_a_skip_link_to_a_real_main() {
+    let harness = Harness::new("skip-link").await;
+    harness.seed().await;
+    let mut client = harness.client();
+
+    let (status, body) = client.get(&format!("/works/{PUBLIC_WORK}")).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert!(body.contains("class=\"skip-link\""), "skip link missing: {body}");
+    assert!(body.contains("href=\"#main\""), "skip target missing: {body}");
+    assert!(body.contains("<main"), "main landmark missing: {body}");
+}
+
+#[tokio::test]
 async fn an_unknown_id_is_a_404_page() {
     let harness = Harness::new("unknown").await;
     let mut client = harness.client();
