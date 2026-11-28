@@ -819,10 +819,136 @@ Live signed-in/signed-out acceptance is deferred to the final deploy and re-scor
 
 ---
 
+## UIR-11 — constrained search names what it does not apply and humanises source clocks
+
+### Files
+
+- `crates/app/src/routes/search_page.rs` — add `human_source_day`, use it where the result line is built.
+- `crates/app/tests/search_page.rs` — two owning tests.
+
+### Step 1 — RED
+
+Add to `harness.seed()` after the `works` loop:
+
+```rust
+self.exec(&format!(
+    "INSERT INTO library_items (id, account_id, source_key, source_work_key, title,
+                                source_url, source_updated_at, created_at, updated_at, version)
+     VALUES ('01959000-0000-4000-8000-0000000001a1','{ACCOUNT}','archive','harbour-lights',
+             'Harbour Lights','https://example.invalid/harbour','2026-01-02T03:04:05Z',
+             '2026-01-01T00:00:00Z','2026-01-01T00:00:00Z',1)"
+))
+.await;
+```
+
+Add two tests:
+
+```rust
+#[tokio::test]
+async fn unapplied_constraints_are_named_instead_of_implied() {
+    let harness = Harness::new("unapplied").await;
+    harness.seed().await;
+
+    let (status, body) = get(
+        harness.client(),
+        "/search?q=Harbour&warning=major&availability=hosted&reading_status=want-to-read",
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert!(
+        body.contains("These constraints are not applied by the document search"),
+        "a constraint must never be silently claimed: {body}"
+    );
+    for name in ["warning=major", "availability=hosted", "reading_status=want-to-read"] {
+        assert!(body.contains(name), "missing named constraint {name}: {body}");
+    }
+}
+
+#[tokio::test]
+async fn a_source_clock_is_humanised_without_inventing_precision() {
+    let harness = Harness::new("human-clock").await;
+    harness.seed().await;
+
+    let (status, body) = get(harness.client(), "/search?q=Harbour", None).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert!(body.contains("updated 2 Jan 2026"), "human clock expected: {body}");
+    assert!(
+        !body.contains("2026-01-02T03:04:05Z"),
+        "a raw ISO clock must not reach the reader: {body}"
+    );
+}
+```
+
+Run only:
+
+```sh
+ssh thinkcentre 'cd /personal/documents/code/rust/darkhold && CARGO_BUILD_JOBS=2 CARGO_PROFILE_TEST_DEBUG=0 cargo test -p darkhold-app --test search_page'
+```
+
+Expected RED: both new tests fail, the old five remain green. Paste the real output.
+
+### Step 2 — GREEN
+
+Add above `fn default_limit()` in `search_page.rs`:
+
+```rust
+const MONTHS: [&str; 12] = [
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
+
+/// Render the source's own calendar day without claiming a time-of-day precision the source may
+/// not have. An unreadable clock is named, never echoed as an ISO blob or guessed.
+fn human_source_day(raw: &str) -> String {
+    let Some(date) = raw.get(..10) else {
+        return "source clock unreadable".to_string();
+    };
+    let parts = date.split('-').collect::<Vec<_>>();
+    let [year, month, day] = parts.as_slice() else {
+        return "source clock unreadable".to_string();
+    };
+    let (Ok(year), Ok(month), Ok(day)) = (
+        year.parse::<u32>(),
+        month.parse::<usize>(),
+        day.parse::<u32>(),
+    ) else {
+        return "source clock unreadable".to_string();
+    };
+    if year < 1970 || !(1..=12).contains(&month) || !(1..=31).contains(&day) {
+        return "source clock unreadable".to_string();
+    }
+    format!("{day} {} {year}", MONTHS[month - 1])
+}
+```
+
+Replace the `source_updated_at` append block with:
+
+```rust
+if !hit.source_updated_at.trim().is_empty() {
+    source.push_str(&format!(" · updated {}", human_source_day(&hit.source_updated_at)));
+}
+```
+
+Rerun the same targeted command. Expected GREEN: all seven tests pass.
+
+### Step 3 — mutation proof
+
+Mutate the renderer to `source.push_str(&format!(" · updated {}", hit.source_updated_at));`; the clock test must fail. Restore. Mutate the not-applied sentence to `These constraints are applied by the document search.`; the honesty test must fail. Restore. Paste both outputs.
+
+### Step 4 — live acceptance
+
+After the final deploy, `/search?q=Harbour` must show `updated 2 Jan 2026` where a source clock exists, `/search?q=Harbour&warning=major` must still name `warning=major` as not applied, and the JSON API must be unchanged. XW-1 and the Polaris bar stay untouched.
+
+### Status
+
+Pending. Paste RED/GREEN/mutation/live output here when the card closes.
+
+---
+
 ## Later cards — ordering only
 
 Detailed steps are written immediately before starting each card, using the facts the previous card leaves in the tree.
 
-1. **UIR-11 — apply named search constraints.** Make `warning`, `availability` and `reading-status` filter, or retain the explicit not-applied sentence; humanize raw ISO timestamps here, not in UIR-9. Targeted test: `cargo test -p darkhold-app --test search_page`.
-2. **UIR-12 — reader wayfinding and word-count conflict.** Add a back path without breaking ADR 0034; reconcile the work/reader word count through one projection. Targeted reader/work tests written at card start.
-3. **Final — deploy and re-score.** Fresh release build on thinkcentre, live probe with canary, same zip hash, same rubric, weighted total ≥ 8.28. Full repository gate once; then update spec, plan, roadmap, DECISIONS and handoff with the final hash and evidence path.
+1. **UIR-12 — reader wayfinding and word-count conflict.** Add a back path without breaking ADR 0034; reconcile the work/reader word count through one projection. Targeted reader/work tests written at card start.
+2. **Final — deploy and re-score.** Fresh release build on thinkcentre, live probe with canary, same zip hash, same rubric, weighted total ≥ 8.28. Full repository gate once; then update spec, plan, roadmap, DECISIONS and handoff with the final hash and evidence path.

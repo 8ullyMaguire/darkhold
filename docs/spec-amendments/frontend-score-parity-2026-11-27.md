@@ -94,6 +94,17 @@ Constraints carried into the card:
 - Signed-out readers see `Sign in to keep a shortlist. Nothing is saved on this device.` No localStorage is read or written.
 - The tray is a pure Svelte component; the owning tests are Vitest files only. No Rust route changes.
 
+## UIR-11 amendment — constrained search and honest clocks (2026-11-28)
+
+The document search already names warning, availability and reading-status as not applied. Turning those three into filters would require new joins across both SQLite and PostgreSQL and a change to `SearchFilters`; that is a data-model change, not a copy fix, and the re-score gap is better closed by making the existing honesty and recovery legible. Decision: keep the explicit not-applied sentence and add an owning test that fails if it disappears. Also humanise the raw source clock: `2026-01-02T03:04:05Z` renders as `updated 2 Jan 2026`, with an unreadable clock named as such rather than echoed as an ISO blob.
+
+Constraints carried into the card:
+
+- No new filter is silently claimed. The not-applied sentence must name `warning`, `availability` and `reading_status`.
+- Humanising is presentation only. The stored value and the JSON API are unchanged.
+- A malformed clock gets an honest sentence, not a panic or a fabricated date.
+- The work-page copy stays as UIR-9 shipped it; no timestamp logic is duplicated there.
+
 ## Ordering
 
 UIR-7 then UIR-8 first: they are already queued deviations from UIR-6 and are cheap, measurable and shared by many surfaces. UIR-9 removes hard-copy failures. UIR-10/UIR-11 address the largest weight (decision support and interaction). UIR-12 closes the reading-room wayfinding gap. Re-score only after a fresh deploy of the final code hash.
