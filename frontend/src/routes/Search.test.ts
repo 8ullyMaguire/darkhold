@@ -9,6 +9,9 @@ const clearSearchHistory = vi.fn();
 const fetchWordHistogram = vi.fn();
 const createCatalogueView = vi.fn();
 const createSearchAlert = vi.fn();
+const fetchWorkReadingStatus = vi.fn();
+const setWorkReadingStatus = vi.fn();
+const clearWorkReadingStatus = vi.fn();
 
 vi.mock('../lib/api', () => ({
   searchWorks: (...args: unknown[]) => searchWorks(...args),
@@ -20,6 +23,9 @@ vi.mock('../lib/api', () => ({
   },
   createCatalogueView: (...args: unknown[]) => createCatalogueView(...args),
   createSearchAlert: (...args: unknown[]) => createSearchAlert(...args),
+  fetchWorkReadingStatus: (...args: unknown[]) => fetchWorkReadingStatus(...args),
+  setWorkReadingStatus: (...args: unknown[]) => setWorkReadingStatus(...args),
+  clearWorkReadingStatus: (...args: unknown[]) => clearWorkReadingStatus(...args),
 }));
 
 vi.mock('../lib/session.svelte', () => ({
@@ -38,6 +44,18 @@ beforeEach(() => {
   fetchWordHistogram.mockResolvedValue({ unit: 'words', buckets: [], measured: 0, unknown: 0, total: 0 });
   createCatalogueView.mockReset();
   createSearchAlert.mockReset();
+  fetchWorkReadingStatus.mockReset();
+  fetchWorkReadingStatus.mockResolvedValue(null);
+  setWorkReadingStatus.mockReset();
+  setWorkReadingStatus.mockResolvedValue({
+    status: 'want-to-read',
+    started_at: null,
+    finished_at: null,
+    updated_at: '2026-11-28T00:00:00Z',
+    version: 1,
+  });
+  clearWorkReadingStatus.mockReset();
+  clearWorkReadingStatus.mockResolvedValue(undefined);
 });
 
 describe('Search page', () => {
@@ -292,7 +310,7 @@ describe('Search page presets', () => {
     await fireEvent.click(screen.getByText('Search'));
     expect(await screen.findByText('The Quiet Archive')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Results' })).toBeInTheDocument();
-    expect(screen.getByText('Points elsewhere')).toBeInTheDocument();
+    expect(screen.getByText('Reference only · text not held')).toBeInTheDocument();
     expect(screen.getByText('Live')).toBeInTheDocument();
     expect(screen.getByText(/42,300 words/)).toBeInTheDocument();
     expect(screen.getByText(/7 points/)).toBeInTheDocument();
@@ -487,5 +505,36 @@ describe('M71-15 query state on the search page', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Remove 1000+ words' }));
     await waitFor(() => expect(searchWorks.mock.calls[1][0]).not.toContain('words:>=1000'));
     expect(screen.getByLabelText('Min words')).toHaveValue(null);
+  });
+
+  it('shortlists a result through the work status API and compares it', async () => {
+    searchWorks.mockResolvedValue({
+      items: [
+        {
+          work_id: 'work-1', title: 'Short Work', author_handle: 'alpha',
+          word_count: 1200, score: 7, provenance: 'hosted', status: 'live',
+        },
+        {
+          work_id: 'work-2', title: 'Long Work', author_handle: 'beta',
+          word_count: 6200, score: 8, provenance: 'referenced', status: 'live',
+        },
+      ],
+    });
+    fetchWorkReadingStatus.mockResolvedValue(null);
+
+    render(Search);
+    await fireEvent.input(screen.getByLabelText('Search query'), { target: { value: 'winter' } });
+    await fireEvent.click(screen.getByText('Search'));
+
+    await fireEvent.click(await screen.findByRole('button', { name: 'Add Short Work to shortlist' }));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Add Long Work to shortlist' }));
+    expect(setWorkReadingStatus).toHaveBeenCalledWith('work-1', 'want-to-read');
+    expect(setWorkReadingStatus).toHaveBeenCalledWith('work-2', 'want-to-read');
+
+    const table = await screen.findByRole('table', { name: 'Compare shortlisted works' });
+    expect(table.textContent).toContain('Short Work');
+    expect(table.textContent).toContain('Long Work');
+    expect(table.textContent).toContain('1,200');
+    expect(table.textContent).toContain('Reference only · text not held');
   });
 });

@@ -531,3 +531,12 @@ Owner choice: finish UIR-9 first, then run the one full `scripts/gate.sh all` at
 - Canonical GREEN: `8 passed; 0 failed`, `GREEN_EXIT=0`; the first post-implementation run failed only because the plan's fact-order expectation was wrong, and the assertion was corrected to array order.
 - Mutation 1: `7 passed; 1 failed`, `MUT1_EXIT=101`, restored. Weak mutation 2 passed (`8 passed`, `MUT2_EXIT=0`); it was rejected, the assertion tightened to `<dt>Facts not measured</dt>`, and rerun mutant gave `5 passed; 3 failed`, `MUT2_EXIT=101`, restored.
 - Live grep deferred to the final deploy/re-score. Full gate remains deferred to the parity final by owner decision.
+
+## 2026-11-28 — frontend parity UIR-10 checkpoint
+
+- Added `ShortlistTray.svelte` and wired `/search` to the existing `want-to-read` work reading-status API; no new table, migration, endpoint or localStorage write.
+- Four-work compare table shows author, words and availability from server result facts. Signed-out readers get the exact honest empty-state sentence.
+- Owning Vitest files: RED `Failed to resolve import "./ShortlistTray.svelte"`, `RED_B_EXIT=1`; final GREEN `Test Files 2 passed (2)`, `Tests 33 passed (33)`, `GREEN_EXIT=0`.
+- The first GREEN attempt had two test-side faults: a stale UIR-2 copy expectation (`Points elsewhere`) and a new test that shortlisted only one of two works. Both assertions were corrected, not the product.
+- Mutation 1 (signed-out sentence): `1 failed`, `MUT1_EXIT=1`, restored. Mutation 2 (persisted status `reading`): `1 failed | 31 passed`, `MUT2_EXIT=1`, restored.
+- A stalled Vitest arm was killed by exact PID after confirming its own esbuild service at `futex_do_wait`, 0.1% CPU; a known-good file then passed in 76s. XW-1 and the Polaris bar untouched.

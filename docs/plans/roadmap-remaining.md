@@ -48,7 +48,9 @@ table below and not counted as open roadmap requirements. Do not start ranking f
 
 | UIR-9 | No placeholder text or raw sentinel rows on work pages | Implemented: hosted provenance says `Readable here — this instance holds the text.`; absent facts collect into one exact `<dt>Facts not measured</dt>` row; source probe RED 5 failures -> GREEN 0; canonical RED `6 passed/2 failed`, GREEN `8 passed`, mutation 1 `7 passed/1 failed`, weak mutation 2 caught and replaced, tightened mutation 2 `5 passed/3 failed`; all restored |
 
-Order: UIR-0 through UIR-9 done. UIR-10/UIR-11/UIR-12 remain. A docs-only commit does not start the queue.
+| UIR-10 | Real shortlist/compare set with honest empty state | Implemented with existing `want-to-read` work status: four-work compare table, signed-out sentence `Sign in to keep a shortlist. Nothing is saved on this device.`, no localStorage/new table/XW-1; component RED import failure -> GREEN `33 passed`, mutations `1 failed` and `1 failed/31 passed`, restored |
+
+Order: UIR-0 through UIR-10 done. UIR-11/UIR-12 remain. A docs-only commit does not start the queue.
 
 | # | done step | gate output | commit |
 | --- | --- | --- | --- |

@@ -3,12 +3,16 @@
   import {
     ApiError,
     clearSearchHistory,
+    clearWorkReadingStatus,
     createCatalogueView,
     createSearchAlert,
     fetchSearchHistory,
+    fetchWorkReadingStatus,
     fetchWordHistogram,
     searchWorks,
+    setWorkReadingStatus,
     type SearchHistoryEntry,
+    type SearchResult,
     type SearchResultList,
   } from '../lib/api';
   import { session } from '../lib/session.svelte';
@@ -19,6 +23,7 @@
   import WordHistogram from '../lib/components/WordHistogram.svelte';
   import ErrorSummary from '../lib/components/ErrorSummary.svelte';
   import Skeleton from '../lib/components/Skeleton.svelte';
+  import ShortlistTray from '../lib/components/ShortlistTray.svelte';
   import WorkRow from '../lib/components/WorkRow.svelte';
 
   type FilterField = 'fandom' | 'tag' | 'mood' | 'rating' | 'language' | 'status';
@@ -55,6 +60,9 @@
   let loading = $state(false);
   let error = $state<unknown>(null);
   let searched = $state(false);
+  let shortlistedIds = $state<string[]>([]);
+  let shortlistNote = $state('');
+  let signedIn = $derived(session.isSignedIn);
   let savingSearch = $state(false);
   let saveNote = $state<string | null>(null);
 
@@ -271,6 +279,7 @@
       ]);
       results = hits;
       histogram = distribution;
+      void loadShortlist();
       // The server recorded this search (unless the reader turned recording off), so the row
       // is re-read rather than patched locally: the store owns dedupe and the cap, and a local
       // prepend would disagree with it the first time a repeated query moved instead of added.
@@ -283,6 +292,36 @@
       loading = false;
     }
   }
+
+  async function loadShortlist() {
+    if (!signedIn || !results) {
+      shortlistedIds = [];
+      return;
+    }
+    const ids = results.items.map((item) => item.work_id);
+    const checks = await Promise.all(
+      ids.map((id) => fetchWorkReadingStatus(id).catch(() => null)),
+    );
+    shortlistedIds = ids.filter((_, index) => checks[index]?.status === 'want-to-read');
+  }
+
+  async function toggleShortlist(work: SearchResult, next: boolean) {
+    if (!signedIn) return;
+    if (next && !shortlistedIds.includes(work.work_id) && shortlistedIds.length >= 4) {
+      shortlistNote = 'Four works is the comparison limit. Remove one before adding another.';
+      return;
+    }
+    shortlistNote = '';
+    if (next) await setWorkReadingStatus(work.work_id, 'want-to-read');
+    else await clearWorkReadingStatus(work.work_id);
+    shortlistedIds = next
+      ? [...shortlistedIds, work.work_id]
+      : shortlistedIds.filter((id) => id !== work.work_id);
+  }
+
+  let shortlistedWorks = $derived(
+    results?.items.filter((item) => shortlistedIds.includes(item.work_id)) ?? [],
+  );
 
   /**
    * M71-11: a facet click becomes a term in the same query language the search box uses. No second filter model.
@@ -588,6 +627,12 @@
   {:else if loading && !results}
     <Skeleton lines={5} label="Searching" />
   {:else if results && results.items.length > 0}
+    <ShortlistTray
+      works={shortlistedWorks}
+      {signedIn}
+      note={shortlistNote}
+      onremove={(id) => void toggleShortlist({ work_id: id, title: '', author_handle: '', word_count: 0, score: 0 }, false)}
+    />
     <h2 class="results-heading">Results</h2>
     <ul class="results">
       {#each results.items as item (item.work_id)}
@@ -601,6 +646,9 @@
             href={`/works/${item.work_id}`}
             provenance={item.provenance ?? 'known'}
             status={item.status ?? 'held'}
+            shortlisted={shortlistedIds.includes(item.work_id)}
+            {signedIn}
+            onshortlist={(next) => void toggleShortlist(item, next)}
           />
         </li>
       {/each}

@@ -14,8 +14,23 @@
     provenance: 'hosted' | 'hosted_locked' | 'referenced' | 'known';
     status: 'live' | 'held' | 'private';
     availability?: string;
+    shortlisted?: boolean;
+    signedIn?: boolean;
+    onshortlist?: (next: boolean) => void;
   }
-  let { title, author, words, score, href, provenance, status, availability = 'unmeasured' }: Props = $props();
+  let {
+    title,
+    author,
+    words,
+    score,
+    href,
+    provenance,
+    status,
+    availability = 'unmeasured',
+    shortlisted = false,
+    signedIn = false,
+    onshortlist,
+  }: Props = $props();
 
   const provenanceWords: Record<Props['provenance'], { label: string; title: string }> = {
     hosted: { label: 'Hosted here', title: 'This instance holds readable text.' },
@@ -44,6 +59,15 @@
     <span class="provenance {provenance}" title={provenanceView.title}>{provenanceView.label}</span>
     <span class="status {status}" title={statusView.title}>{statusView.label}</span>
     <span class="availability">{availability}</span>
+    {#if signedIn}
+      <button
+        type="button"
+        class="shortlist-button"
+        aria-pressed={shortlisted ? 'true' : 'false'}
+        aria-label={`${shortlisted ? 'Remove' : 'Add'} ${title} ${shortlisted ? 'from' : 'to'} shortlist`}
+        onclick={() => onshortlist?.(!shortlisted)}
+      >{shortlisted ? 'On shortlist' : 'Shortlist'}</button>
+    {/if}
   </p>
 </article>
 
@@ -102,6 +126,10 @@
     padding: 1px var(--space-2);
     border-radius: var(--radius-sm);
     border: 1px solid var(--row-rule);
+  }
+  .facts .shortlist-button {
+    min-height: 44px;
+    min-width: 44px;
   }
   .provenance.hosted { color: var(--provenance-hosted); }
   .provenance.hosted_locked { color: var(--provenance-held); }

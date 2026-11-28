@@ -769,7 +769,53 @@ After the final deploy, a signed-in probe must show one shortlist button per res
 
 ### Status
 
-Pending. Paste RED/GREEN/mutation/live output here when the card closes.
+Closed 2026-11-28. Reused `want-to-read` work reading status as the persisted shortlist; no new table, migration, endpoint or localStorage write.
+
+```text
+# RED — owning component test before the component existed:
+FAIL  src/lib/components/ShortlistTray.test.ts
+Error: Failed to resolve import "./ShortlistTray.svelte"
+Test Files  1 failed (1)
+Tests  no tests
+RED_B_EXIT=1
+
+# Host note: the first two-file Vitest arm stalled on its own esbuild service
+# (futex_do_wait, 0.1% CPU, load 34–41). Only its own PIDs were killed.
+# A known-good file then passed in 76s, isolating host startup from the new code:
+✓ src/lib/components/WorkRow.test.ts (5 tests)
+Test Files  1 passed (1)
+Tests  5 passed (5)
+PROBE_EXIT=0
+
+# First GREEN attempt — two assertion faults, both in tests:
+Tests  2 failed | 31 passed (33)
+GREEN_EXIT=1
+# 1. Existing M71-03 test still expected "Points elsewhere" from UIR-2;
+#    the product now says "Reference only · text not held". Assertion updated.
+# 2. The new test expected a referenced work in the compare table but only
+#    shortlisted the hosted work. Both works are now shortlisted.
+
+# Final GREEN:
+✓ src/lib/components/ShortlistTray.test.ts (1 test) 152ms
+✓ src/routes/Search.test.ts (32 tests) 1105ms
+Test Files  2 passed (2)
+      Tests  33 passed (33)
+GREEN_EXIT=0
+
+# Mutation 1 — signed-out sentence -> "Sign in to save works.":
+FAIL  ShortlistTray > explains the signed-out empty state without touching localStorage
+Tests  1 failed (1)
+MUT1_EXIT=1
+# Restored byte-for-byte.
+
+# Mutation 2 — persisted status -> "reading":
+FAIL  Search page > shortlists a result through the work status API and compares it
+Tests  1 failed | 31 passed (32)
+MUT2_EXIT=1
+# Restored byte-for-byte; GREEN above applies to the restored tree.
+```
+
+Live signed-in/signed-out acceptance is deferred to the final deploy and re-score.
 
 ---
 

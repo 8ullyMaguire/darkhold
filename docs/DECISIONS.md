@@ -433,3 +433,7 @@ Decision: the two responsive SPA nav landmarks are both named `Darkhold`; CSS ex
 ## 2026-11-28 — frontend parity UIR-9: absent facts are named once
 
 Decision: hosted provenance renders `Readable here — this instance holds the text.` in both the sentence and the dossier evidence row; `The text is here.` no longer ships. Absent facts are collected into one `Facts not measured` row instead of five raw `unmeasured` cells. Rejected: printing the placeholder, inventing a source, and a substring assertion that accepted `Facts not measuredx` as a pass — the assertion was tightened to the exact `<dt>`. Rejected: moving search-page timestamp humanising into this card; it is recorded for UIR-11. Spec `docs/spec-amendments/frontend-score-parity-2026-11-27.md`, plan `docs/plans/frontend-score-parity-2026-11-27.md`.
+
+## 2026-11-28 — frontend parity UIR-10: shortlist is a stored reading status
+
+Decision: the compare/shortlist set reuses the existing per-account `want-to-read` row behind `/works/{id}/reading-status`. The UI says `Shortlist` / `On shortlist`, caps comparison at four works, and offers a compare table of author, words and availability from server result facts. Signed-out readers get `Sign in to keep a shortlist. Nothing is saved on this device.` Rejected: a new table, a migration, a new endpoint, localStorage mocks, pairwise voting and a live `NO VERDICT` surface — XW-1 remains parked. Spec `docs/spec-amendments/frontend-score-parity-2026-11-27.md`, plan `docs/plans/frontend-score-parity-2026-11-27.md`.
