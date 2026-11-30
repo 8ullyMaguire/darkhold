@@ -840,5 +840,8 @@ async fn the_reader_names_its_back_path() {
         body.contains(&format!("href=\"/works/{work_id}\"")),
         "the link still points to the work: {body}"
     );
-    assert!(body.contains(">Back to work</a>"), "name the way back: {body}");
+    assert!(
+        body.contains(">Back to work</a>"),
+        "name the way back: {body}"
+    );
 }

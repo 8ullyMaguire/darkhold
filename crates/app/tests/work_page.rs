@@ -295,7 +295,9 @@ async fn a_work_page_names_absent_facts_once_and_uses_a_real_provenance_sentence
         "one exact named row must own the absent facts: {body}"
     );
     assert!(
-        body.contains("source, last source update, warnings, relationships, characters not measured here."),
+        body.contains(
+            "source, last source update, warnings, relationships, characters not measured here."
+        ),
         "every absent fixture fact must be named once: {body}"
     );
 }
@@ -308,8 +310,14 @@ async fn a_server_document_has_a_skip_link_to_a_real_main() {
 
     let (status, body) = client.get(&format!("/works/{PUBLIC_WORK}")).await;
     assert_eq!(status, StatusCode::OK, "{body}");
-    assert!(body.contains("class=\"skip-link\""), "skip link missing: {body}");
-    assert!(body.contains("href=\"#main\""), "skip target missing: {body}");
+    assert!(
+        body.contains("class=\"skip-link\""),
+        "skip link missing: {body}"
+    );
+    assert!(
+        body.contains("href=\"#main\""),
+        "skip target missing: {body}"
+    );
     assert!(body.contains("<main"), "main landmark missing: {body}");
 }
 

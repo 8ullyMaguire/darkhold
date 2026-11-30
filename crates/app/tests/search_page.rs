@@ -293,7 +293,10 @@ async fn unapplied_constraints_are_named_instead_of_implied() {
         "availability=hosted",
         "reading_status=want-to-read",
     ] {
-        assert!(body.contains(name), "missing named constraint {name}: {body}");
+        assert!(
+            body.contains(name),
+            "missing named constraint {name}: {body}"
+        );
     }
 }
 

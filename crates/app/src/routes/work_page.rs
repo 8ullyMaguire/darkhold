@@ -312,8 +312,14 @@ async fn document(state: &AppState, work: &darkhold_db::content::Work) -> Respon
         ("Completion", Some(completion.clone())),
         ("Rating", Some(rating)),
         ("Warnings", (!warnings.is_empty()).then(|| warning_words)),
-        ("Relationships", (!relationships.is_empty()).then(|| relationship_words)),
-        ("Characters", (!characters.is_empty()).then(|| character_words)),
+        (
+            "Relationships",
+            (!relationships.is_empty()).then(|| relationship_words),
+        ),
+        (
+            "Characters",
+            (!characters.is_empty()).then(|| character_words),
+        ),
         ("Availability", Some(availability.to_string())),
         ("Evidence", Some(sentence.to_string())),
     ];
