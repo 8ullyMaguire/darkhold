@@ -1,0 +1,1507 @@
+{
+  "date": "2026-11-30",
+  "zipSha256": "3144352126146812622770ccf883b5de35507691e92109ca8cdb6f4fcf1ca43d",
+  "deployedBuild": "0.1.0+652b466b",
+  "prototypeBuild": "index-Dmy4IQmU.js",
+  "sweeps": [
+    {
+      "label": "deployed",
+      "viewport": "1440x1000",
+      "routes": [
+        {
+          "name": "home",
+          "route": "/",
+          "status": 200,
+          "shot": "/home/alvaro/.hermes/profiles/coding/cache/scratch/dh-rescore-final/out/deployed-1440-home.png",
+          "lang": "en",
+          "h1Count": 1,
+          "mainCount": 1,
+          "skipLink": true,
+          "mainId": 1,
+          "darkNavCount": 1,
+          "darkNavVisible": 1,
+          "active": [
+            "Shelf"
+          ],
+          "overflow": 0,
+          "contrastFailures": [],
+          "smallTargets": [
+            {
+              "label": "Planeswalker: Ashes in Eternity [ASOIAF/",
+              "w": 652,
+              "h": 28
+            },
+            {
+              "label": "My new life in the Star Wars Universe - ",
+              "w": 652,
+              "h": 28
+            }
+          ],
+          "textMarkers": {
+            "readableHere": 2,
+            "referenceOnly": 0,
+            "textIsHere": 0,
+            "workFacts": 0,
+            "chooseThis": 0,
+            "avoidThis": 0,
+            "notApplied": 0,
+            "updatedDay": 0,
+            "sourceUnmeasured": 0,
+            "shortlist": 0,
+            "shortlistSignedOut": 0,
+            "backToWork": 0,
+            "readingControls": 0,
+            "compareFirstFour": 0,
+            "noVerdict": 0,
+            "rawWords": []
+          }
+        },
+        {
+          "name": "search",
+          "route": "/search?q=Planeswalker",
+          "status": 200,
+          "shot": "/home/alvaro/.hermes/profiles/coding/cache/scratch/dh-rescore-final/out/deployed-1440-search.png",
+          "lang": "en",
+          "h1Count": 1,
+          "mainCount": 1,
+          "skipLink": true,
+          "mainId": 1,
+          "darkNavCount": 1,
+          "darkNavVisible": 1,
+          "active": [
+            "Search"
+          ],
+          "overflow": 0,
+          "contrastFailures": [],
+          "smallTargets": [],
+          "textMarkers": {
+            "readableHere": 0,
+            "referenceOnly": 0,
+            "textIsHere": 0,
+            "workFacts": 0,
+            "chooseThis": 0,
+            "avoidThis": 0,
+            "notApplied": 0,
+            "updatedDay": 6,
+            "sourceUnmeasured": 0,
+            "shortlist": 0,
+            "shortlistSignedOut": 0,
+            "backToWork": 0,
+            "readingControls": 0,
+            "compareFirstFour": 1,
+            "noVerdict": 0,
+            "rawWords": [
+              "2025",
+              "2500",
+              "2024",
+              "2590",
+              "2026",
+              "5367",
+              "75945",
+              "34258",
+              "6788",
+              "2000",
+              "102283",
+              "290580"
+            ]
+          }
+        },
+        {
+          "name": "zero",
+          "route": "/search?q=zzzznotarealwork",
+          "status": 200,
+          "shot": "/home/alvaro/.hermes/profiles/coding/cache/scratch/dh-rescore-final/out/deployed-1440-zero.png",
+          "lang": "en",
+          "h1Count": 1,
+          "mainCount": 1,
+          "skipLink": true,
+          "mainId": 1,
+          "darkNavCount": 1,
+          "darkNavVisible": 1,
+          "active": [
+            "Search"
+          ],
+          "overflow": 0,
+          "contrastFailures": [],
+          "smallTargets": [],
+          "textMarkers": {
+            "readableHere": 0,
+            "referenceOnly": 0,
+            "textIsHere": 0,
+            "workFacts": 0,
+            "chooseThis": 0,
+            "avoidThis": 0,
+            "notApplied": 0,
+            "updatedDay": 0,
+            "sourceUnmeasured": 0,
+            "shortlist": 0,
+            "shortlistSignedOut": 0,
+            "backToWork": 0,
+            "readingControls": 0,
+            "compareFirstFour": 0,
+            "noVerdict": 0,
+            "rawWords": []
+          }
+        },
+        {
+          "name": "work",
+          "route": "/works/1d8eeae1-cee2-41de-a5ac-d9f6c03741b8",
+          "status": 200,
+          "shot": "/home/alvaro/.hermes/profiles/coding/cache/scratch/dh-rescore-final/out/deployed-1440-work.png",
+          "lang": "en",
+          "h1Count": 1,
+          "mainCount": 1,
+          "skipLink": true,
+          "mainId": 1,
+          "darkNavCount": 1,
+          "darkNavVisible": 1,
+          "active": [
+            "Discover"
+          ],
+          "overflow": 0,
+          "contrastFailures": [],
+          "smallTargets": [],
+          "textMarkers": {
+            "readableHere": 3,
+            "referenceOnly": 0,
+            "textIsHere": 0,
+            "workFacts": 1,
+            "chooseThis": 1,
+            "avoidThis": 1,
+            "notApplied": 0,
+            "updatedDay": 0,
+            "sourceUnmeasured": 0,
+            "shortlist": 0,
+            "shortlistSignedOut": 0,
+            "backToWork": 0,
+            "readingControls": 0,
+            "compareFirstFour": 0,
+            "noVerdict": 0,
+            "rawWords": []
+          }
+        },
+        {
+          "name": "reader",
+          "route": "/works/1d8eeae1-cee2-41de-a5ac-d9f6c03741b8/units/67e51d0a-336b-4468-b1c6-2c3d30648d6e",
+          "status": 200,
+          "shot": "/home/alvaro/.hermes/profiles/coding/cache/scratch/dh-rescore-final/out/deployed-1440-reader.png",
+          "lang": "en",
+          "h1Count": 1,
+          "mainCount": 1,
+          "skipLink": true,
+          "mainId": 1,
+          "darkNavCount": 0,
+          "darkNavVisible": 0,
+          "active": [],
+          "overflow": 0,
+          "contrastFailures": [],
+          "smallTargets": [
+            {
+              "label": "Planeswalker: Ashes in Eternity [ASOIAF/",
+              "w": 357,
+              "h": 22
+            }
+          ],
+          "textMarkers": {
+            "readableHere": 0,
+            "referenceOnly": 0,
+            "textIsHere": 0,
+            "workFacts": 0,
+            "chooseThis": 0,
+            "avoidThis": 0,
+            "notApplied": 0,
+            "updatedDay": 0,
+            "sourceUnmeasured": 0,
+            "shortlist": 0,
+            "shortlistSignedOut": 0,
+            "backToWork": 1,
+            "readingControls": 1,
+            "compareFirstFour": 0,
+            "noVerdict": 0,
+            "rawWords": [
+              "2025",
+              "2025",
+              "33369"
+            ]
+          }
+        },
+        {
+          "name": "arena",
+          "route": "/arena",
+          "status": 200,
+          "shot": "/home/alvaro/.hermes/profiles/coding/cache/scratch/dh-rescore-final/out/deployed-1440-arena.png",
+          "lang": "en",
+          "h1Count": 1,
+          "mainCount": 1,
+          "skipLink": true,
+          "mainId": 1,
+          "darkNavCount": 2,
+          "darkNavVisible": 1,
+          "active": [],
+          "overflow": 0,
+          "contrastFailures": [],
+          "smallTargets": [],
+          "textMarkers": {
+            "readableHere": 0,
+            "referenceOnly": 0,
+            "textIsHere": 0,
+            "workFacts": 0,
+            "chooseThis": 0,
+            "avoidThis": 0,
+            "notApplied": 0,
+            "updatedDay": 0,
+            "sourceUnmeasured": 0,
+            "shortlist": 0,
+            "shortlistSignedOut": 0,
+            "backToWork": 0,
+            "readingControls": 0,
+            "compareFirstFour": 0,
+            "noVerdict": 0,
+            "rawWords": []
+          }
+        },
+        {
+          "name": "library",
+          "route": "/library",
+          "status": 200,
+          "shot": "/home/alvaro/.hermes/profiles/coding/cache/scratch/dh-rescore-final/out/deployed-1440-library.png",
+          "lang": "en",
+          "h1Count": 1,
+          "mainCount": 1,
+          "skipLink": true,
+          "mainId": 1,
+          "darkNavCount": 2,
+          "darkNavVisible": 1,
+          "active": [
+            "Library",
+            "Library"
+          ],
+          "overflow": 0,
+          "contrastFailures": [],
+          "smallTargets": [],
+          "textMarkers": {
+            "readableHere": 0,
+            "referenceOnly": 0,
+            "textIsHere": 0,
+            "workFacts": 0,
+            "chooseThis": 0,
+            "avoidThis": 0,
+            "notApplied": 0,
+            "updatedDay": 0,
+            "sourceUnmeasured": 0,
+            "shortlist": 0,
+            "shortlistSignedOut": 0,
+            "backToWork": 0,
+            "readingControls": 0,
+            "compareFirstFour": 0,
+            "noVerdict": 0,
+            "rawWords": []
+          }
+        },
+        {
+          "name": "tune",
+          "route": "/tune",
+          "status": 200,
+          "shot": "/home/alvaro/.hermes/profiles/coding/cache/scratch/dh-rescore-final/out/deployed-1440-tune.png",
+          "lang": "en",
+          "h1Count": 1,
+          "mainCount": 1,
+          "skipLink": true,
+          "mainId": 1,
+          "darkNavCount": 2,
+          "darkNavVisible": 1,
+          "active": [],
+          "overflow": 0,
+          "contrastFailures": [],
+          "smallTargets": [],
+          "textMarkers": {
+            "readableHere": 0,
+            "referenceOnly": 0,
+            "textIsHere": 0,
+            "workFacts": 0,
+            "chooseThis": 0,
+            "avoidThis": 0,
+            "notApplied": 0,
+            "updatedDay": 0,
+            "sourceUnmeasured": 0,
+            "shortlist": 0,
+            "shortlistSignedOut": 0,
+            "backToWork": 0,
+            "readingControls": 0,
+            "compareFirstFour": 0,
+            "noVerdict": 0,
+            "rawWords": []
+          }
+        }
+      ],
+      "canary": {
+        "baseline": 0,
+        "injected": 1,
+        "canaryRatio": 1.1,
+        "removed": 0,
+        "verdict": "VALID"
+      },
+      "errors": [
+        "NotSupportedError: Failed to execute 'attachShadow' on 'Element': Shadow root cannot be created on a host which already hosts a shadow tree.",
+        "NotSupportedError: Failed to execute 'attachShadow' on 'Element': Shadow root cannot be created on a host which already hosts a shadow tree.",
+        "NotSupportedError: Failed to execute 'attachShadow' on 'Element': Shadow root cannot be created on a host which already hosts a shadow tree."
+      ]
+    },
+    {
+      "label": "prototype",
+      "viewport": "1440x1000",
+      "routes": [
+        {
+          "name": "home",
+          "route": "/",
+          "status": 200,
+          "shot": "/home/alvaro/.hermes/profiles/coding/cache/scratch/dh-rescore-final/out/prototype-1440-home.png",
+          "lang": "en",
+          "h1Count": 1,
+          "mainCount": 1,
+          "skipLink": true,
+          "mainId": 1,
+          "darkNavCount": 0,
+          "darkNavVisible": 0,
+          "active": [
+            "Arrive"
+          ],
+          "overflow": 0,
+          "contrastFailures": [],
+          "smallTargets": [
+            {
+              "label": "d\ndarkhold",
+              "w": 129,
+              "h": 34
+            },
+            {
+              "label": "Explore all works →",
+              "w": 115,
+              "h": 20
+            }
+          ],
+          "textMarkers": {
+            "readableHere": 5,
+            "referenceOnly": 1,
+            "textIsHere": 0,
+            "workFacts": 0,
+            "chooseThis": 0,
+            "avoidThis": 0,
+            "notApplied": 0,
+            "updatedDay": 0,
+            "sourceUnmeasured": 0,
+            "shortlist": 0,
+            "shortlistSignedOut": 0,
+            "backToWork": 0,
+            "readingControls": 0,
+            "compareFirstFour": 0,
+            "noVerdict": 0,
+            "rawWords": []
+          }
+        },
+        {
+          "name": "find",
+          "route": "/find?q=mapmaker",
+          "status": 200,
+          "shot": "/home/alvaro/.hermes/profiles/coding/cache/scratch/dh-rescore-final/out/prototype-1440-find.png",
+          "lang": "en",
+          "h1Count": 1,
+          "mainCount": 1,
+          "skipLink": true,
+          "mainId": 1,
+          "darkNavCount": 0,
+          "darkNavVisible": 0,
+          "active": [
+            "Find"
+          ],
+          "overflow": 0,
+          "contrastFailures": [],
+          "smallTargets": [
+            {
+              "label": "d\ndarkhold",
+              "w": 129,
+              "h": 34
+            }
+          ],
+          "textMarkers": {
+            "readableHere": 2,
+            "referenceOnly": 0,
+            "textIsHere": 0,
+            "workFacts": 0,
+            "chooseThis": 0,
+            "avoidThis": 0,
+            "notApplied": 0,
+            "updatedDay": 0,
+            "sourceUnmeasured": 0,
+            "shortlist": 0,
+            "shortlistSignedOut": 0,
+            "backToWork": 0,
+            "readingControls": 0,
+            "compareFirstFour": 0,
+            "noVerdict": 0,
+            "rawWords": []
+          }
+        },
+        {
+          "name": "zero",
+          "route": "/find?q=zzzznotarealwork",
+          "status": 200,
+          "shot": "/home/alvaro/.hermes/profiles/coding/cache/scratch/dh-rescore-final/out/prototype-1440-zero.png",
+          "lang": "en",
+          "h1Count": 1,
+          "mainCount": 1,
+          "skipLink": true,
+          "mainId": 1,
+          "darkNavCount": 0,
+          "darkNavVisible": 0,
+          "active": [
+            "Find"
+          ],
+          "overflow": 0,
+          "contrastFailures": [],
+          "smallTargets": [
+            {
+              "label": "d\ndarkhold",
+              "w": 129,
+              "h": 34
+            }
+          ],
+          "textMarkers": {
+            "readableHere": 0,
+            "referenceOnly": 0,
+            "textIsHere": 0,
+            "workFacts": 0,
+            "chooseThis": 0,
+            "avoidThis": 0,
+            "notApplied": 0,
+            "updatedDay": 0,
+            "sourceUnmeasured": 0,
+            "shortlist": 0,
+            "shortlistSignedOut": 0,
+            "backToWork": 0,
+            "readingControls": 0,
+            "compareFirstFour": 0,
+            "noVerdict": 0,
+            "rawWords": []
+          }
+        },
+        {
+          "name": "work",
+          "route": "/work/1",
+          "status": 200,
+          "shot": "/home/alvaro/.hermes/profiles/coding/cache/scratch/dh-rescore-final/out/prototype-1440-work.png",
+          "lang": "en",
+          "h1Count": 1,
+          "mainCount": 1,
+          "skipLink": true,
+          "mainId": 1,
+          "darkNavCount": 0,
+          "darkNavVisible": 0,
+          "active": [],
+          "overflow": 0,
+          "contrastFailures": [],
+          "smallTargets": [
+            {
+              "label": "d\ndarkhold",
+              "w": 129,
+              "h": 34
+            }
+          ],
+          "textMarkers": {
+            "readableHere": 0,
+            "referenceOnly": 0,
+            "textIsHere": 0,
+            "workFacts": 0,
+            "chooseThis": 0,
+            "avoidThis": 0,
+            "notApplied": 0,
+            "updatedDay": 0,
+            "sourceUnmeasured": 0,
+            "shortlist": 0,
+            "shortlistSignedOut": 0,
+            "backToWork": 0,
+            "readingControls": 0,
+            "compareFirstFour": 0,
+            "noVerdict": 0,
+            "rawWords": []
+          }
+        },
+        {
+          "name": "read",
+          "route": "/read/1",
+          "status": 200,
+          "shot": "/home/alvaro/.hermes/profiles/coding/cache/scratch/dh-rescore-final/out/prototype-1440-read.png",
+          "lang": "en",
+          "h1Count": 1,
+          "mainCount": 1,
+          "skipLink": true,
+          "mainId": 1,
+          "darkNavCount": 0,
+          "darkNavVisible": 0,
+          "active": [],
+          "overflow": 0,
+          "contrastFailures": [],
+          "smallTargets": [
+            {
+              "label": "d\ndarkhold",
+              "w": 129,
+              "h": 34
+            }
+          ],
+          "textMarkers": {
+            "readableHere": 0,
+            "referenceOnly": 0,
+            "textIsHere": 0,
+            "workFacts": 0,
+            "chooseThis": 0,
+            "avoidThis": 0,
+            "notApplied": 0,
+            "updatedDay": 0,
+            "sourceUnmeasured": 0,
+            "shortlist": 0,
+            "shortlistSignedOut": 0,
+            "backToWork": 0,
+            "readingControls": 0,
+            "compareFirstFour": 0,
+            "noVerdict": 0,
+            "rawWords": []
+          }
+        },
+        {
+          "name": "keep",
+          "route": "/keep",
+          "status": 200,
+          "shot": "/home/alvaro/.hermes/profiles/coding/cache/scratch/dh-rescore-final/out/prototype-1440-keep.png",
+          "lang": "en",
+          "h1Count": 1,
+          "mainCount": 1,
+          "skipLink": true,
+          "mainId": 1,
+          "darkNavCount": 0,
+          "darkNavVisible": 0,
+          "active": [
+            "Keep"
+          ],
+          "overflow": 0,
+          "contrastFailures": [],
+          "smallTargets": [
+            {
+              "label": "d\ndarkhold",
+              "w": 129,
+              "h": 34
+            }
+          ],
+          "textMarkers": {
+            "readableHere": 11,
+            "referenceOnly": 5,
+            "textIsHere": 0,
+            "workFacts": 0,
+            "chooseThis": 0,
+            "avoidThis": 0,
+            "notApplied": 0,
+            "updatedDay": 0,
+            "sourceUnmeasured": 0,
+            "shortlist": 0,
+            "shortlistSignedOut": 0,
+            "backToWork": 0,
+            "readingControls": 0,
+            "compareFirstFour": 0,
+            "noVerdict": 0,
+            "rawWords": [
+              "2026",
+              "2026",
+              "2026",
+              "2026",
+              "2026",
+              "2026"
+            ]
+          }
+        },
+        {
+          "name": "tune",
+          "route": "/tune",
+          "status": 200,
+          "shot": "/home/alvaro/.hermes/profiles/coding/cache/scratch/dh-rescore-final/out/prototype-1440-tune.png",
+          "lang": "en",
+          "h1Count": 1,
+          "mainCount": 1,
+          "skipLink": true,
+          "mainId": 1,
+          "darkNavCount": 0,
+          "darkNavVisible": 0,
+          "active": [
+            "Tune"
+          ],
+          "overflow": 0,
+          "contrastFailures": [],
+          "smallTargets": [
+            {
+              "label": "d\ndarkhold",
+              "w": 129,
+              "h": 34
+            }
+          ],
+          "textMarkers": {
+            "readableHere": 16,
+            "referenceOnly": 8,
+            "textIsHere": 0,
+            "workFacts": 0,
+            "chooseThis": 0,
+            "avoidThis": 0,
+            "notApplied": 0,
+            "updatedDay": 0,
+            "sourceUnmeasured": 0,
+            "shortlist": 0,
+            "shortlistSignedOut": 0,
+            "backToWork": 0,
+            "readingControls": 0,
+            "compareFirstFour": 0,
+            "noVerdict": 1,
+            "rawWords": []
+          }
+        },
+        {
+          "name": "voice",
+          "route": "/voice",
+          "status": 200,
+          "shot": "/home/alvaro/.hermes/profiles/coding/cache/scratch/dh-rescore-final/out/prototype-1440-voice.png",
+          "lang": "en",
+          "h1Count": 1,
+          "mainCount": 1,
+          "skipLink": true,
+          "mainId": 1,
+          "darkNavCount": 0,
+          "darkNavVisible": 0,
+          "active": [
+            "Voice"
+          ],
+          "overflow": 0,
+          "contrastFailures": [],
+          "smallTargets": [
+            {
+              "label": "d\ndarkhold",
+              "w": 129,
+              "h": 34
+            }
+          ],
+          "textMarkers": {
+            "readableHere": 2,
+            "referenceOnly": 2,
+            "textIsHere": 0,
+            "workFacts": 0,
+            "chooseThis": 0,
+            "avoidThis": 0,
+            "notApplied": 0,
+            "updatedDay": 0,
+            "sourceUnmeasured": 0,
+            "shortlist": 0,
+            "shortlistSignedOut": 0,
+            "backToWork": 0,
+            "readingControls": 0,
+            "compareFirstFour": 0,
+            "noVerdict": 0,
+            "rawWords": []
+          }
+        },
+        {
+          "name": "operate",
+          "route": "/operate",
+          "status": 200,
+          "shot": "/home/alvaro/.hermes/profiles/coding/cache/scratch/dh-rescore-final/out/prototype-1440-operate.png",
+          "lang": "en",
+          "h1Count": 1,
+          "mainCount": 1,
+          "skipLink": true,
+          "mainId": 1,
+          "darkNavCount": 0,
+          "darkNavVisible": 0,
+          "active": [
+            "Operate"
+          ],
+          "overflow": 0,
+          "contrastFailures": [],
+          "smallTargets": [
+            {
+              "label": "d\ndarkhold",
+              "w": 129,
+              "h": 34
+            }
+          ],
+          "textMarkers": {
+            "readableHere": 0,
+            "referenceOnly": 0,
+            "textIsHere": 0,
+            "workFacts": 0,
+            "chooseThis": 0,
+            "avoidThis": 0,
+            "notApplied": 0,
+            "updatedDay": 0,
+            "sourceUnmeasured": 0,
+            "shortlist": 0,
+            "shortlistSignedOut": 0,
+            "backToWork": 0,
+            "readingControls": 0,
+            "compareFirstFour": 0,
+            "noVerdict": 0,
+            "rawWords": [
+              "2026",
+              "2026",
+              "2026",
+              "2026",
+              "2026"
+            ]
+          }
+        }
+      ],
+      "canary": {
+        "baseline": 0,
+        "injected": 1,
+        "canaryRatio": 1.1,
+        "removed": 0,
+        "verdict": "VALID"
+      },
+      "errors": []
+    },
+    {
+      "label": "deployed",
+      "viewport": "390x844",
+      "routes": [
+        {
+          "name": "home",
+          "route": "/",
+          "status": 200,
+          "shot": "/home/alvaro/.hermes/profiles/coding/cache/scratch/dh-rescore-final/out/deployed-390-home.png",
+          "lang": "en",
+          "h1Count": 1,
+          "mainCount": 1,
+          "skipLink": true,
+          "mainId": 1,
+          "darkNavCount": 1,
+          "darkNavVisible": 1,
+          "active": [
+            "Shelf"
+          ],
+          "overflow": 0,
+          "contrastFailures": [],
+          "smallTargets": [],
+          "textMarkers": {
+            "readableHere": 2,
+            "referenceOnly": 0,
+            "textIsHere": 0,
+            "workFacts": 0,
+            "chooseThis": 0,
+            "avoidThis": 0,
+            "notApplied": 0,
+            "updatedDay": 0,
+            "sourceUnmeasured": 0,
+            "shortlist": 0,
+            "shortlistSignedOut": 0,
+            "backToWork": 0,
+            "readingControls": 0,
+            "compareFirstFour": 0,
+            "noVerdict": 0,
+            "rawWords": []
+          }
+        },
+        {
+          "name": "search",
+          "route": "/search?q=Planeswalker",
+          "status": 200,
+          "shot": "/home/alvaro/.hermes/profiles/coding/cache/scratch/dh-rescore-final/out/deployed-390-search.png",
+          "lang": "en",
+          "h1Count": 1,
+          "mainCount": 1,
+          "skipLink": true,
+          "mainId": 1,
+          "darkNavCount": 1,
+          "darkNavVisible": 1,
+          "active": [
+            "Search"
+          ],
+          "overflow": 0,
+          "contrastFailures": [],
+          "smallTargets": [],
+          "textMarkers": {
+            "readableHere": 0,
+            "referenceOnly": 0,
+            "textIsHere": 0,
+            "workFacts": 0,
+            "chooseThis": 0,
+            "avoidThis": 0,
+            "notApplied": 0,
+            "updatedDay": 6,
+            "sourceUnmeasured": 0,
+            "shortlist": 0,
+            "shortlistSignedOut": 0,
+            "backToWork": 0,
+            "readingControls": 0,
+            "compareFirstFour": 1,
+            "noVerdict": 0,
+            "rawWords": [
+              "2025",
+              "2500",
+              "2024",
+              "2590",
+              "2026",
+              "5367",
+              "75945",
+              "34258",
+              "6788",
+              "2000",
+              "102283",
+              "290580"
+            ]
+          }
+        },
+        {
+          "name": "zero",
+          "route": "/search?q=zzzznotarealwork",
+          "status": 200,
+          "shot": "/home/alvaro/.hermes/profiles/coding/cache/scratch/dh-rescore-final/out/deployed-390-zero.png",
+          "lang": "en",
+          "h1Count": 1,
+          "mainCount": 1,
+          "skipLink": true,
+          "mainId": 1,
+          "darkNavCount": 1,
+          "darkNavVisible": 1,
+          "active": [
+            "Search"
+          ],
+          "overflow": 0,
+          "contrastFailures": [],
+          "smallTargets": [],
+          "textMarkers": {
+            "readableHere": 0,
+            "referenceOnly": 0,
+            "textIsHere": 0,
+            "workFacts": 0,
+            "chooseThis": 0,
+            "avoidThis": 0,
+            "notApplied": 0,
+            "updatedDay": 0,
+            "sourceUnmeasured": 0,
+            "shortlist": 0,
+            "shortlistSignedOut": 0,
+            "backToWork": 0,
+            "readingControls": 0,
+            "compareFirstFour": 0,
+            "noVerdict": 0,
+            "rawWords": []
+          }
+        },
+        {
+          "name": "work",
+          "route": "/works/1d8eeae1-cee2-41de-a5ac-d9f6c03741b8",
+          "status": 200,
+          "shot": "/home/alvaro/.hermes/profiles/coding/cache/scratch/dh-rescore-final/out/deployed-390-work.png",
+          "lang": "en",
+          "h1Count": 1,
+          "mainCount": 1,
+          "skipLink": true,
+          "mainId": 1,
+          "darkNavCount": 1,
+          "darkNavVisible": 1,
+          "active": [
+            "Discover"
+          ],
+          "overflow": 0,
+          "contrastFailures": [],
+          "smallTargets": [],
+          "textMarkers": {
+            "readableHere": 3,
+            "referenceOnly": 0,
+            "textIsHere": 0,
+            "workFacts": 1,
+            "chooseThis": 1,
+            "avoidThis": 1,
+            "notApplied": 0,
+            "updatedDay": 0,
+            "sourceUnmeasured": 0,
+            "shortlist": 0,
+            "shortlistSignedOut": 0,
+            "backToWork": 0,
+            "readingControls": 0,
+            "compareFirstFour": 0,
+            "noVerdict": 0,
+            "rawWords": []
+          }
+        },
+        {
+          "name": "reader",
+          "route": "/works/1d8eeae1-cee2-41de-a5ac-d9f6c03741b8/units/67e51d0a-336b-4468-b1c6-2c3d30648d6e",
+          "status": 200,
+          "shot": "/home/alvaro/.hermes/profiles/coding/cache/scratch/dh-rescore-final/out/deployed-390-reader.png",
+          "lang": "en",
+          "h1Count": 1,
+          "mainCount": 1,
+          "skipLink": true,
+          "mainId": 1,
+          "darkNavCount": 0,
+          "darkNavVisible": 0,
+          "active": [],
+          "overflow": 0,
+          "contrastFailures": [],
+          "smallTargets": [],
+          "textMarkers": {
+            "readableHere": 0,
+            "referenceOnly": 0,
+            "textIsHere": 0,
+            "workFacts": 0,
+            "chooseThis": 0,
+            "avoidThis": 0,
+            "notApplied": 0,
+            "updatedDay": 0,
+            "sourceUnmeasured": 0,
+            "shortlist": 0,
+            "shortlistSignedOut": 0,
+            "backToWork": 1,
+            "readingControls": 1,
+            "compareFirstFour": 0,
+            "noVerdict": 0,
+            "rawWords": [
+              "2025",
+              "2025",
+              "33369"
+            ]
+          }
+        },
+        {
+          "name": "arena",
+          "route": "/arena",
+          "status": 200,
+          "shot": "/home/alvaro/.hermes/profiles/coding/cache/scratch/dh-rescore-final/out/deployed-390-arena.png",
+          "lang": "en",
+          "h1Count": 1,
+          "mainCount": 1,
+          "skipLink": true,
+          "mainId": 1,
+          "darkNavCount": 2,
+          "darkNavVisible": 1,
+          "active": [],
+          "overflow": 0,
+          "contrastFailures": [],
+          "smallTargets": [],
+          "textMarkers": {
+            "readableHere": 0,
+            "referenceOnly": 0,
+            "textIsHere": 0,
+            "workFacts": 0,
+            "chooseThis": 0,
+            "avoidThis": 0,
+            "notApplied": 0,
+            "updatedDay": 0,
+            "sourceUnmeasured": 0,
+            "shortlist": 0,
+            "shortlistSignedOut": 0,
+            "backToWork": 0,
+            "readingControls": 0,
+            "compareFirstFour": 0,
+            "noVerdict": 0,
+            "rawWords": []
+          }
+        },
+        {
+          "name": "library",
+          "route": "/library",
+          "status": 200,
+          "shot": "/home/alvaro/.hermes/profiles/coding/cache/scratch/dh-rescore-final/out/deployed-390-library.png",
+          "lang": "en",
+          "h1Count": 1,
+          "mainCount": 1,
+          "skipLink": true,
+          "mainId": 1,
+          "darkNavCount": 2,
+          "darkNavVisible": 1,
+          "active": [
+            "Library",
+            "Library"
+          ],
+          "overflow": 0,
+          "contrastFailures": [],
+          "smallTargets": [],
+          "textMarkers": {
+            "readableHere": 0,
+            "referenceOnly": 0,
+            "textIsHere": 0,
+            "workFacts": 0,
+            "chooseThis": 0,
+            "avoidThis": 0,
+            "notApplied": 0,
+            "updatedDay": 0,
+            "sourceUnmeasured": 0,
+            "shortlist": 0,
+            "shortlistSignedOut": 0,
+            "backToWork": 0,
+            "readingControls": 0,
+            "compareFirstFour": 0,
+            "noVerdict": 0,
+            "rawWords": []
+          }
+        },
+        {
+          "name": "tune",
+          "route": "/tune",
+          "status": 200,
+          "shot": "/home/alvaro/.hermes/profiles/coding/cache/scratch/dh-rescore-final/out/deployed-390-tune.png",
+          "lang": "en",
+          "h1Count": 1,
+          "mainCount": 1,
+          "skipLink": true,
+          "mainId": 1,
+          "darkNavCount": 2,
+          "darkNavVisible": 1,
+          "active": [],
+          "overflow": 0,
+          "contrastFailures": [],
+          "smallTargets": [],
+          "textMarkers": {
+            "readableHere": 0,
+            "referenceOnly": 0,
+            "textIsHere": 0,
+            "workFacts": 0,
+            "chooseThis": 0,
+            "avoidThis": 0,
+            "notApplied": 0,
+            "updatedDay": 0,
+            "sourceUnmeasured": 0,
+            "shortlist": 0,
+            "shortlistSignedOut": 0,
+            "backToWork": 0,
+            "readingControls": 0,
+            "compareFirstFour": 0,
+            "noVerdict": 0,
+            "rawWords": []
+          }
+        }
+      ],
+      "canary": {
+        "baseline": 0,
+        "injected": 1,
+        "canaryRatio": 1.1,
+        "removed": 0,
+        "verdict": "VALID"
+      },
+      "errors": [
+        "NotSupportedError: Failed to execute 'attachShadow' on 'Element': Shadow root cannot be created on a host which already hosts a shadow tree.",
+        "NotSupportedError: Failed to execute 'attachShadow' on 'Element': Shadow root cannot be created on a host which already hosts a shadow tree.",
+        "NotSupportedError: Failed to execute 'attachShadow' on 'Element': Shadow root cannot be created on a host which already hosts a shadow tree."
+      ]
+    },
+    {
+      "label": "prototype",
+      "viewport": "390x844",
+      "routes": [
+        {
+          "name": "home",
+          "route": "/",
+          "status": 200,
+          "shot": "/home/alvaro/.hermes/profiles/coding/cache/scratch/dh-rescore-final/out/prototype-390-home.png",
+          "lang": "en",
+          "h1Count": 1,
+          "mainCount": 1,
+          "skipLink": true,
+          "mainId": 1,
+          "darkNavCount": 0,
+          "darkNavVisible": 0,
+          "active": [
+            "Arrive"
+          ],
+          "overflow": 0,
+          "contrastFailures": [],
+          "smallTargets": [
+            {
+              "label": "d\ndarkhold",
+              "w": 129,
+              "h": 34
+            },
+            {
+              "label": "Explore all works →",
+              "w": 115,
+              "h": 20
+            }
+          ],
+          "textMarkers": {
+            "readableHere": 5,
+            "referenceOnly": 1,
+            "textIsHere": 0,
+            "workFacts": 0,
+            "chooseThis": 0,
+            "avoidThis": 0,
+            "notApplied": 0,
+            "updatedDay": 0,
+            "sourceUnmeasured": 0,
+            "shortlist": 0,
+            "shortlistSignedOut": 0,
+            "backToWork": 0,
+            "readingControls": 0,
+            "compareFirstFour": 0,
+            "noVerdict": 0,
+            "rawWords": []
+          }
+        },
+        {
+          "name": "find",
+          "route": "/find?q=mapmaker",
+          "status": 200,
+          "shot": "/home/alvaro/.hermes/profiles/coding/cache/scratch/dh-rescore-final/out/prototype-390-find.png",
+          "lang": "en",
+          "h1Count": 1,
+          "mainCount": 1,
+          "skipLink": true,
+          "mainId": 1,
+          "darkNavCount": 0,
+          "darkNavVisible": 0,
+          "active": [
+            "Find"
+          ],
+          "overflow": 0,
+          "contrastFailures": [],
+          "smallTargets": [
+            {
+              "label": "d\ndarkhold",
+              "w": 129,
+              "h": 34
+            }
+          ],
+          "textMarkers": {
+            "readableHere": 2,
+            "referenceOnly": 0,
+            "textIsHere": 0,
+            "workFacts": 0,
+            "chooseThis": 0,
+            "avoidThis": 0,
+            "notApplied": 0,
+            "updatedDay": 0,
+            "sourceUnmeasured": 0,
+            "shortlist": 0,
+            "shortlistSignedOut": 0,
+            "backToWork": 0,
+            "readingControls": 0,
+            "compareFirstFour": 0,
+            "noVerdict": 0,
+            "rawWords": []
+          }
+        },
+        {
+          "name": "zero",
+          "route": "/find?q=zzzznotarealwork",
+          "status": 200,
+          "shot": "/home/alvaro/.hermes/profiles/coding/cache/scratch/dh-rescore-final/out/prototype-390-zero.png",
+          "lang": "en",
+          "h1Count": 1,
+          "mainCount": 1,
+          "skipLink": true,
+          "mainId": 1,
+          "darkNavCount": 0,
+          "darkNavVisible": 0,
+          "active": [
+            "Find"
+          ],
+          "overflow": 0,
+          "contrastFailures": [],
+          "smallTargets": [
+            {
+              "label": "d\ndarkhold",
+              "w": 129,
+              "h": 34
+            }
+          ],
+          "textMarkers": {
+            "readableHere": 0,
+            "referenceOnly": 0,
+            "textIsHere": 0,
+            "workFacts": 0,
+            "chooseThis": 0,
+            "avoidThis": 0,
+            "notApplied": 0,
+            "updatedDay": 0,
+            "sourceUnmeasured": 0,
+            "shortlist": 0,
+            "shortlistSignedOut": 0,
+            "backToWork": 0,
+            "readingControls": 0,
+            "compareFirstFour": 0,
+            "noVerdict": 0,
+            "rawWords": []
+          }
+        },
+        {
+          "name": "work",
+          "route": "/work/1",
+          "status": 200,
+          "shot": "/home/alvaro/.hermes/profiles/coding/cache/scratch/dh-rescore-final/out/prototype-390-work.png",
+          "lang": "en",
+          "h1Count": 1,
+          "mainCount": 1,
+          "skipLink": true,
+          "mainId": 1,
+          "darkNavCount": 0,
+          "darkNavVisible": 0,
+          "active": [],
+          "overflow": 0,
+          "contrastFailures": [],
+          "smallTargets": [
+            {
+              "label": "d\ndarkhold",
+              "w": 129,
+              "h": 34
+            }
+          ],
+          "textMarkers": {
+            "readableHere": 0,
+            "referenceOnly": 0,
+            "textIsHere": 0,
+            "workFacts": 0,
+            "chooseThis": 0,
+            "avoidThis": 0,
+            "notApplied": 0,
+            "updatedDay": 0,
+            "sourceUnmeasured": 0,
+            "shortlist": 0,
+            "shortlistSignedOut": 0,
+            "backToWork": 0,
+            "readingControls": 0,
+            "compareFirstFour": 0,
+            "noVerdict": 0,
+            "rawWords": []
+          }
+        },
+        {
+          "name": "read",
+          "route": "/read/1",
+          "status": 200,
+          "shot": "/home/alvaro/.hermes/profiles/coding/cache/scratch/dh-rescore-final/out/prototype-390-read.png",
+          "lang": "en",
+          "h1Count": 1,
+          "mainCount": 1,
+          "skipLink": true,
+          "mainId": 1,
+          "darkNavCount": 0,
+          "darkNavVisible": 0,
+          "active": [],
+          "overflow": 0,
+          "contrastFailures": [],
+          "smallTargets": [
+            {
+              "label": "d\ndarkhold",
+              "w": 129,
+              "h": 34
+            }
+          ],
+          "textMarkers": {
+            "readableHere": 0,
+            "referenceOnly": 0,
+            "textIsHere": 0,
+            "workFacts": 0,
+            "chooseThis": 0,
+            "avoidThis": 0,
+            "notApplied": 0,
+            "updatedDay": 0,
+            "sourceUnmeasured": 0,
+            "shortlist": 0,
+            "shortlistSignedOut": 0,
+            "backToWork": 0,
+            "readingControls": 0,
+            "compareFirstFour": 0,
+            "noVerdict": 0,
+            "rawWords": []
+          }
+        },
+        {
+          "name": "keep",
+          "route": "/keep",
+          "status": 200,
+          "shot": "/home/alvaro/.hermes/profiles/coding/cache/scratch/dh-rescore-final/out/prototype-390-keep.png",
+          "lang": "en",
+          "h1Count": 1,
+          "mainCount": 1,
+          "skipLink": true,
+          "mainId": 1,
+          "darkNavCount": 0,
+          "darkNavVisible": 0,
+          "active": [
+            "Keep"
+          ],
+          "overflow": 0,
+          "contrastFailures": [],
+          "smallTargets": [
+            {
+              "label": "d\ndarkhold",
+              "w": 129,
+              "h": 34
+            }
+          ],
+          "textMarkers": {
+            "readableHere": 11,
+            "referenceOnly": 5,
+            "textIsHere": 0,
+            "workFacts": 0,
+            "chooseThis": 0,
+            "avoidThis": 0,
+            "notApplied": 0,
+            "updatedDay": 0,
+            "sourceUnmeasured": 0,
+            "shortlist": 0,
+            "shortlistSignedOut": 0,
+            "backToWork": 0,
+            "readingControls": 0,
+            "compareFirstFour": 0,
+            "noVerdict": 0,
+            "rawWords": [
+              "2026",
+              "2026",
+              "2026",
+              "2026",
+              "2026",
+              "2026"
+            ]
+          }
+        },
+        {
+          "name": "tune",
+          "route": "/tune",
+          "status": 200,
+          "shot": "/home/alvaro/.hermes/profiles/coding/cache/scratch/dh-rescore-final/out/prototype-390-tune.png",
+          "lang": "en",
+          "h1Count": 1,
+          "mainCount": 1,
+          "skipLink": true,
+          "mainId": 1,
+          "darkNavCount": 0,
+          "darkNavVisible": 0,
+          "active": [
+            "Tune"
+          ],
+          "overflow": 0,
+          "contrastFailures": [],
+          "smallTargets": [
+            {
+              "label": "d\ndarkhold",
+              "w": 129,
+              "h": 34
+            }
+          ],
+          "textMarkers": {
+            "readableHere": 16,
+            "referenceOnly": 8,
+            "textIsHere": 0,
+            "workFacts": 0,
+            "chooseThis": 0,
+            "avoidThis": 0,
+            "notApplied": 0,
+            "updatedDay": 0,
+            "sourceUnmeasured": 0,
+            "shortlist": 0,
+            "shortlistSignedOut": 0,
+            "backToWork": 0,
+            "readingControls": 0,
+            "compareFirstFour": 0,
+            "noVerdict": 1,
+            "rawWords": []
+          }
+        },
+        {
+          "name": "voice",
+          "route": "/voice",
+          "status": 200,
+          "shot": "/home/alvaro/.hermes/profiles/coding/cache/scratch/dh-rescore-final/out/prototype-390-voice.png",
+          "lang": "en",
+          "h1Count": 1,
+          "mainCount": 1,
+          "skipLink": true,
+          "mainId": 1,
+          "darkNavCount": 0,
+          "darkNavVisible": 0,
+          "active": [
+            "Voice"
+          ],
+          "overflow": 0,
+          "contrastFailures": [],
+          "smallTargets": [
+            {
+              "label": "d\ndarkhold",
+              "w": 129,
+              "h": 34
+            }
+          ],
+          "textMarkers": {
+            "readableHere": 2,
+            "referenceOnly": 2,
+            "textIsHere": 0,
+            "workFacts": 0,
+            "chooseThis": 0,
+            "avoidThis": 0,
+            "notApplied": 0,
+            "updatedDay": 0,
+            "sourceUnmeasured": 0,
+            "shortlist": 0,
+            "shortlistSignedOut": 0,
+            "backToWork": 0,
+            "readingControls": 0,
+            "compareFirstFour": 0,
+            "noVerdict": 0,
+            "rawWords": []
+          }
+        },
+        {
+          "name": "operate",
+          "route": "/operate",
+          "status": 200,
+          "shot": "/home/alvaro/.hermes/profiles/coding/cache/scratch/dh-rescore-final/out/prototype-390-operate.png",
+          "lang": "en",
+          "h1Count": 1,
+          "mainCount": 1,
+          "skipLink": true,
+          "mainId": 1,
+          "darkNavCount": 0,
+          "darkNavVisible": 0,
+          "active": [
+            "Operate"
+          ],
+          "overflow": 0,
+          "contrastFailures": [],
+          "smallTargets": [
+            {
+              "label": "d\ndarkhold",
+              "w": 129,
+              "h": 34
+            }
+          ],
+          "textMarkers": {
+            "readableHere": 0,
+            "referenceOnly": 0,
+            "textIsHere": 0,
+            "workFacts": 0,
+            "chooseThis": 0,
+            "avoidThis": 0,
+            "notApplied": 0,
+            "updatedDay": 0,
+            "sourceUnmeasured": 0,
+            "shortlist": 0,
+            "shortlistSignedOut": 0,
+            "backToWork": 0,
+            "readingControls": 0,
+            "compareFirstFour": 0,
+            "noVerdict": 0,
+            "rawWords": [
+              "2026",
+              "2026",
+              "2026",
+              "2026",
+              "2026"
+            ]
+          }
+        }
+      ],
+      "canary": {
+        "baseline": 0,
+        "injected": 1,
+        "canaryRatio": 1.1,
+        "removed": 0,
+        "verdict": "VALID"
+      },
+      "errors": []
+    }
+  ]
+}
