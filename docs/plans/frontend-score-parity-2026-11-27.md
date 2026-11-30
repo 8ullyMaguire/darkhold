@@ -1160,6 +1160,165 @@ FINAL_INT_EXIT=0
 
 ---
 
+## UIR-13 — a real skip path and a first-four comparison (2026-11-30)
+
+### Why
+
+The live audit measured `skip=1` on search/work but the target `id="main"` is absent on all four server surfaces; landing and reader have no skip link. Signed-out search has no comparison surface.
+
+### Step 1 — RED tests
+
+Add to `crates/app/tests/work_page.rs`, in the skip-link test:
+
+```rust
+assert!(body.contains("<main id=\"main\""), "skip target missing: {body}");
+```
+
+Add to `crates/app/tests/search_page.rs` a test after the anonymous document test:
+
+```rust
+#[tokio::test]
+async fn a_result_set_offers_a_first_four_comparison() {
+    let harness = Harness::new("compare").await;
+    harness.seed().await;
+    let (status, body) = get(harness.client(), "/search?q=harbour", None).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert!(
+        body.contains("Compare the first four results"),
+        "the result set needs a comparison surface: {body}"
+    );
+    assert!(body.contains("<th scope=\"row\">Author</th>"), "{body}");
+    assert!(body.contains("<td>harbourkeeper</td>"), "{body}");
+    assert!(body.contains("<td>archive</td>"), "{body}");
+}
+```
+
+Add to `crates/app/tests/landing_page.rs`, inside `the_landing_page_is_a_document_with_no_script`:
+
+```rust
+assert!(
+    body.contains("class=\"skip-link\"") && body.contains("href=\"#main\""),
+    "the landing page needs a skip path: {body}"
+);
+assert!(body.contains("<main id=\"main\""), "skip target missing: {body}");
+```
+
+Add to `crates/app/tests/reader_page.rs`, inside `the_reader_names_its_back_path`:
+
+```rust
+assert!(body.contains("class=\"skip-link\""), "reader skip link missing: {body}");
+assert!(body.contains("<main id=\"main\""), "reader skip target missing: {body}");
+```
+
+Run:
+
+```bash
+CARGO_BUILD_JOBS=2 CARGO_PROFILE_TEST_DEBUG=0 cargo test -p darkhold-app --test work_page the_work_page_names_absent_facts_once_and_uses_a_real_provenance_sentence -- --exact
+CARGO_BUILD_JOBS=2 CARGO_PROFILE_TEST_DEBUG=0 cargo test -p darkhold-app --test search_page a_result_set_offers_a_first_four_comparison -- --exact
+CARGO_BUILD_JOBS=2 CARGO_PROFILE_TEST_DEBUG=0 cargo test -p darkhold-app --test landing_page the_landing_page_is_a_document_with_no_script -- --exact
+CARGO_BUILD_JOBS=2 CARGO_PROFILE_TEST_DEBUG=0 cargo test -p darkhold-app --test reader_page the_reader_names_its_back_path -- --exact
+```
+
+Expected RED: the new assertions name the missing `id="main"`, the missing comparison section, and the missing landing/reader skip link.
+
+### Step 2 — implementation
+
+- `crates/app/src/routes/work_page.rs`, `search_page.rs`, `landing_page.rs`, `reader_page.rs`: open `main` as `page.open("main", &[("id", "main")]);` (reader and landing may keep their existing class/attributes; add the id to the attribute list).
+- `landing_page.rs`: before `page.raw(&docs::site_nav_html(...))`, emit:
+  ```rust
+  page.open("a", &[("class", "skip-link"), ("href", "#main")])
+      .text("Skip to content")
+      .close("a");
+  ```
+  Append to the landing style block:
+  ```css
+  a.skip-link{position:absolute;left:var(--space-3,1rem);top:-4rem;z-index:20;background:var(--surface-1,#fffdfa);color:var(--text-1,#202b25);padding:.6rem .9rem;border:1px solid currentColor}
+  a.skip-link:focus{top:var(--space-2,.5rem)}
+  ```
+- `reader_page.rs`: before the reader header, emit the same skip link. Add the same two CSS rules to the inline style block before `page.close("head")`.
+- `search_page.rs`: add `SearchResult` to the import. Add a helper:
+  ```rust
+  fn source_label(hit: &SearchResult) -> String {
+      let mut source = if hit.source_key.trim().is_empty() {
+          "source unmeasured".to_string()
+      } else {
+          format!("Source: {}", hit.source_key)
+      };
+      if !hit.source_updated_at.trim().is_empty() {
+          source.push_str(&format!(" · updated {}", human_source_day(&hit.source_updated_at)));
+      }
+      source
+  }
+  ```
+  Use `source_label(hit)` in the result row. After `page.close("ul")`, add:
+  ```rust
+  let first_four: Vec<&SearchResult> = hits.iter().take(4).collect();
+  if first_four.len() >= 2 {
+      page.open("section", &[("class", "compare"), ("aria-labelledby", "compare-title")]);
+      page.open("h2", &[("id", "compare-title")])
+          .text("Compare the first four results")
+          .close("h2");
+      page.open("p", &[("class", "compare-note")])
+          .text("The same result order, with the facts that separate these works.")
+          .close("p");
+      page.open("div", &[("class", "compare-scroll")]);
+      page.open("table", &[]);
+      page.open("caption", &[])
+          .text("Title, author, words and source for the first four results.")
+          .close("caption");
+      page.open("thead", &[]);
+      page.open("tr", &[]);
+      for label in ["Title", "Author", "Words", "Source"] {
+          page.open("th", &[("scope", "col")]).text(label).close("th");
+      }
+      page.close("tr");
+      page.close("thead");
+      page.open("tbody", &[]);
+      for hit in &first_four {
+          page.open("tr", &[]);
+          page.open("th", &[("scope", "row")]);
+          page.open("a", &[("href", &format!("/works/{}", hit.work_id))])
+              .text(&hit.title)
+              .close("a");
+          page.close("th");
+          page.open("td", &[]).text(&hit.author_handle).close("td");
+          page.open("td", &[]).text(hit.word_count.to_string()).close("td");
+          page.open("td", &[]).text(&source_label(hit)).close("td");
+          page.close("tr");
+      }
+      page.close("tbody");
+      page.close("table");
+      page.close("div");
+      page.close("section");
+  }
+  ```
+  Add CSS to the search page inline style (or `document.rs` `DOC_CSS`):
+  ```css
+  .compare{margin-top:var(--space-5);border-top:1px solid var(--row-rule);padding-top:var(--space-3)}
+  .compare-note{color:var(--text-3);font-size:var(--text-sm)}
+  .compare-scroll{overflow-x:auto}
+  .compare table{border-collapse:collapse;width:100%;font-size:var(--text-sm)}
+  .compare caption{text-align:left;color:var(--text-3);margin-bottom:var(--space-2)}
+  .compare th,.compare td{border-bottom:1px solid var(--row-rule);padding:var(--space-1) var(--space-2);text-align:left;vertical-align:top}
+  ```
+
+### Step 3 — mutation proof
+
+- Remove `id="main"` from the work page; the work-page test must fail.
+- Remove "Compare the first four results"; the search test must fail.
+- Remove the landing skip link; the landing test must fail.
+- Restore all three byte-for-byte.
+
+### Step 4 — live acceptance
+
+After the deploy, the same browser probe must report `skip=1` on home, search, work and reader, `main=1`, and the search route must contain `Compare the first four results`; no new overflow or contrast failures at 1440 or 390.
+
+### Status
+
+In progress.
+
+---
+
 ## Later cards — ordering only
 
 Detailed steps are written immediately before starting each card, using the facts the previous card leaves in the tree.

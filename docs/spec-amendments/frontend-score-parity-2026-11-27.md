@@ -116,6 +116,20 @@ Constraints carried into the card:
 - The stored revision stays untouched; the correction is made at render time, at the same edge where sanitising already happens.
 - No raw source count is shown when a server projection exists; when no readable unit has a count, the imported line stays named rather than being guessed.
 
+## UIR-13 amendment — a real skip path and a first-four comparison (2026-11-30)
+
+The live DOM audit found the skip path broken where it existed: `work_page`, `search_page`, `landing_page` and `reader_page` open `<main>` without `id="main"`, while document pages emit `href="#main"`. Landing and reader have no skip link at all. The same audit found the signed-out search page has no comparison surface: a reader with 19 hits must scan prose rows one at a time.
+
+Decision: make the skip target real on every server-rendered page that already owns a skip link, add the same skip link to the landing and reader surfaces, and add a server-rendered **first four results** table to the signed-out search document. The table is not a user-selected shortlist and not a ranking: its caption says it is the first four results in the current order, and its columns are title, author, words and source. The signed-in SPA keeps the account-backed shortlist/compare tray from UIR-10.
+
+Constraints carried into the card:
+
+- No new store, migration, API field or query language. The table renders fields already on `SearchResult`.
+- The table appears only when the result set has at least two hits and never shows more than four.
+- The skip link must target an element that exists; a string-only assertion is not enough.
+- ADR 0033/0034 stays intact: no site nav enters the reader; the reader gets only the skip path and its existing back path.
+- XW-1 and the injected Polaris bar stay untouched.
+
 ## Ordering
 
 UIR-7 then UIR-8 first: they are already queued deviations from UIR-6 and are cheap, measurable and shared by many surfaces. UIR-9 removes hard-copy failures. UIR-10/UIR-11 address the largest weight (decision support and interaction). UIR-12 closes the reading-room wayfinding gap. Re-score only after a fresh deploy of the final code hash.
