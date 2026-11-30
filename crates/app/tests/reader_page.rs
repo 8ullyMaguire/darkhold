@@ -844,4 +844,12 @@ async fn the_reader_names_its_back_path() {
         body.contains(">Back to work</a>"),
         "name the way back: {body}"
     );
+    assert!(
+        body.contains("class=\"skip-link\""),
+        "reader skip link missing: {body}"
+    );
+    assert!(
+        body.contains("<main id=\"main\""),
+        "reader skip target missing: {body}"
+    );
 }

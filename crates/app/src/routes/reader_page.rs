@@ -1109,6 +1109,12 @@ fn render_page(
         ("--reader-measure", &format!("{}ch", typography.measure)),
     ]);
     page.open("style", &[]).raw(&properties).close("style");
+    page.open("style", &[])
+        .raw(
+            "a.skip-link{position:absolute;left:var(--space-3,1rem);top:-4rem;z-index:20;background:var(--surface-1,#fffdfa);color:var(--text-1,#202b25);padding:.6rem .9rem;border:1px solid currentColor}\
+             a.skip-link:focus{top:var(--space-2,.5rem)}",
+        )
+        .close("style");
     page.close("head");
 
     page.open(
@@ -1124,6 +1130,9 @@ fn render_page(
     );
 
     // ── the bar: the work, and the way back ────────────────────────────────
+    page.open("a", &[("class", "skip-link"), ("href", "#main")])
+        .text("Skip to content")
+        .close("a");
     page.open("header", &[("class", "reader-surface__bar")]);
     page.open(
         "a",
@@ -1209,6 +1218,7 @@ fn render_page(
     page.open(
         "main",
         &[
+            ("id", "main"),
             ("class", "reader-surface__main"),
             (
                 "data-restore-permille",

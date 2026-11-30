@@ -556,3 +556,9 @@ Owner choice: finish UIR-9 first, then run the one full `scripts/gate.sh all` at
 - RED: unit `error[E0061]` (`RED_UNIT_EXIT=101`), integration `0 passed; 1 failed` (`RED_INT_EXIT=101`). GREEN: unit `5 passed`, integration `1 passed`.
 - Mutant 1 (label reverted): `0 passed; 1 failed`, `MUT1_EXIT=101`, restored. Mutant 2 (`total + 1`): `4 passed; 1 failed`, `MUT2_EXIT=101`, restored.
 - Final restored-tree GREEN: unit `5 passed`, `FINAL_UNIT_EXIT=0`; integration `1 passed`, `FINAL_INT_EXIT=0`. ADR 0033/0034 and XW-1 untouched.
+
+## 2026-11-30 — frontend parity UIR-13 checkpoint
+
+- The skip path is now real: work/search/landing/reader open `<main id="main">`; landing and reader emit `Skip to content`. Signed-out search adds a first-four table with title, author, words and source; it is not a ranking.
+- RED: work/search/landing/reader each `0 passed; 1 failed`, exits `101`. GREEN: each `1 passed`, exits `0`. Mutants (skip target, heading, landing link) each `0 passed; 1 failed`, exits `101`, restored.
+- Final restored tree: all four owning tests `1 passed`, exits `0`. ADR 0033/0034 and XW-1 untouched.

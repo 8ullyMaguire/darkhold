@@ -349,14 +349,23 @@ fn render(
         )
         .raw(docs::SITE_NAV_CSS)
         .close("style");
+    page.open("style", &[])
+        .raw(
+            "a.skip-link{position:absolute;left:var(--space-3,1rem);top:-4rem;z-index:20;background:var(--surface-1,#fffdfa);color:var(--text-1,#202b25);padding:.6rem .9rem;border:1px solid currentColor}\
+             a.skip-link:focus{top:var(--space-2,.5rem)}",
+        )
+        .close("style");
     page.close("head");
 
     page.open(
         "body",
         &[("class", "landing"), ("data-darkhold-has-search", "true")],
     );
+    page.open("a", &[("class", "skip-link"), ("href", "#main")])
+        .text("Skip to content")
+        .close("a");
     page.raw(&docs::site_nav_html(Some("/")));
-    page.open("main", &[]);
+    page.open("main", &[("id", "main")]);
 
     // ── the declaration ───────────────────────────────────────────────────
     page.open("h1", &[]).text(name).close("h1");

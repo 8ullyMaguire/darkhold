@@ -181,7 +181,7 @@ async fn document(state: &AppState, work: &darkhold_db::content::Work) -> Respon
         Some(work.summary.as_str()),
     );
 
-    page.open("main", &[]);
+    page.open("main", &[("id", "main")]);
     page.open("article", &[("class", "work")]);
     page.open("h1", &[]).text(&work.title).close("h1");
 
@@ -521,7 +521,7 @@ async fn withheld(state: &AppState, work: &darkhold_db::content::Work) -> Respon
         Some("/discover"),
         Some(work.summary.as_str()),
     );
-    page.open("main", &[]);
+    page.open("main", &[("id", "main")]);
     page.open("article", &[("class", "work")]);
     page.open("h1", &[]).text(&work.title).close("h1");
     page.open("p", &[("class", "held")])

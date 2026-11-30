@@ -1315,7 +1315,34 @@ After the deploy, the same browser probe must report `skip=1` on home, search, w
 
 ### Status
 
-In progress.
+Closed 2026-11-30. Work/search/landing/reader mains now carry `id="main"`; landing and reader emit the skip link; signed-out search shows a first-four comparison table with title, author, words and source.
+
+```text
+# RED — four owning tests:
+work: FAILED. 0 passed; 1 failed; finished in 22.00s; RED_WORK=101
+search: FAILED. 0 passed; 1 failed; finished in 60.21s; RED_SEARCH=101
+landing: FAILED. 0 passed; 1 failed; finished in 20.85s; RED_LANDING=101
+reader: FAILED. 0 passed; 1 failed; finished in 8.19s; RED_READER=101
+
+# GREEN — after the type fix:
+work: ok. 1 passed; finished in 35.49s; GREEN_WORK=0
+search: ok. 1 passed; finished in 14.53s; GREEN_SEARCH=0
+landing: ok. 1 passed; finished in 7.44s; GREEN_LANDING=0
+reader: ok. 1 passed; finished in 8.37s; GREEN_READER=0
+
+# Mutations:
+skip target removed: FAILED. 0 passed; 1 failed; MUT1=101
+comparison heading removed: FAILED. 0 passed; 1 failed; MUT2=101
+landing skip link removed: FAILED. 0 passed; 1 failed; MUT3=101
+
+# Final restored tree:
+work: ok. 1 passed; FINAL_WORK=0
+search: ok. 1 passed; FINAL_SEARCH=0
+landing: ok. 1 passed; FINAL_LANDING=0
+reader: ok. 1 passed; FINAL_READER=0
+```
+
+Live acceptance waits on the final deploy; the probe must now report `skip=1` on all four surfaces and the comparison heading on `/search?q=Planeswalker`.
 
 ---
 

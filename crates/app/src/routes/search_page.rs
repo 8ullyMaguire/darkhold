@@ -11,7 +11,7 @@ use axum::http::StatusCode;
 use axum::response::Response;
 use axum::routing::get;
 use axum::Router;
-use darkhold_db::search::{search_works_ast_scoped, SearchFilters};
+use darkhold_db::search::{search_works_ast_scoped, SearchFilters, SearchResult};
 use serde::Deserialize;
 
 use crate::assets;
@@ -49,6 +49,23 @@ fn human_source_day(raw: &str) -> String {
         return "source clock unreadable".to_string();
     }
     format!("{day} {} {year}", MONTHS[month - 1])
+}
+
+/// The source line shared by a result row and the comparison table. It never invents a source:
+/// an empty key stays `source unmeasured`, and a clock is humanised by the same function.
+fn source_label(hit: &SearchResult) -> String {
+    let mut source = if hit.source_key.trim().is_empty() {
+        "source unmeasured".to_string()
+    } else {
+        format!("Source: {}", hit.source_key)
+    };
+    if !hit.source_updated_at.trim().is_empty() {
+        source.push_str(&format!(
+            " · updated {}",
+            human_source_day(&hit.source_updated_at)
+        ));
+    }
+    source
 }
 
 /// The closed sort vocabulary shown by the document form. Anything else is named, never silently replaced.
@@ -194,7 +211,15 @@ async fn search_page(
         None,
     );
 
-    page.open("main", &[("class", "doc")]);
+    page.open("main", &[("id", "main"), ("class", "doc")]);
+    page.open("style", &[]).raw(
+        ".compare{margin-top:var(--space-5);border-top:1px solid var(--row-rule);padding-top:var(--space-3)}\
+         .compare-note{color:var(--text-3);font-size:var(--text-sm)}\
+         .compare-scroll{overflow-x:auto}\
+         .compare table{border-collapse:collapse;width:100%;font-size:var(--text-sm)}\
+         .compare caption{text-align:left;color:var(--text-3);margin-bottom:var(--space-2)}\
+         .compare th,.compare td{border-bottom:1px solid var(--row-rule);padding:var(--space-1) var(--space-2);text-align:left;vertical-align:top}",
+    ).close("style");
     page.open("h1", &[]).text("Search").close("h1");
     page.open(
         "form",
@@ -373,23 +398,59 @@ async fn search_page(
                         page.open("p", &[("class", "status")])
                             .text(&format!("Status: {}", hit.status))
                             .close("p");
-                        let mut source = if hit.source_key.trim().is_empty() {
-                            "source unmeasured".to_string()
-                        } else {
-                            format!("Source: {}", hit.source_key)
-                        };
-                        if !hit.source_updated_at.trim().is_empty() {
-                            source.push_str(&format!(
-                                " · updated {}",
-                                human_source_day(&hit.source_updated_at)
-                            ));
-                        }
                         page.open("p", &[("class", "source")])
-                            .text(&source)
+                            .text(&source_label(hit))
                             .close("p");
                         page.close("li");
                     }
                     page.close("ul");
+
+                    let first_four: Vec<&SearchResult> = hits.iter().take(4).collect();
+                    if first_four.len() >= 2 {
+                        page.open(
+                            "section",
+                            &[("class", "compare"), ("aria-labelledby", "compare-title")],
+                        );
+                        page.open("h2", &[("id", "compare-title")])
+                            .text("Compare the first four results")
+                            .close("h2");
+                        page.open("p", &[("class", "compare-note")])
+                            .text(
+                                "The same result order, with the facts that separate these works.",
+                            )
+                            .close("p");
+                        page.open("div", &[("class", "compare-scroll")]);
+                        page.open("table", &[]);
+                        page.open("caption", &[])
+                            .text("Title, author, words and source for the first four results.")
+                            .close("caption");
+                        page.open("thead", &[]);
+                        page.open("tr", &[]);
+                        for label in ["Title", "Author", "Words", "Source"] {
+                            page.open("th", &[("scope", "col")]).text(label).close("th");
+                        }
+                        page.close("tr");
+                        page.close("thead");
+                        page.open("tbody", &[]);
+                        for hit in &first_four {
+                            page.open("tr", &[]);
+                            page.open("th", &[("scope", "row")]);
+                            page.open("a", &[("href", &format!("/works/{}", hit.work_id))])
+                                .text(&hit.title)
+                                .close("a");
+                            page.close("th");
+                            page.open("td", &[]).text(&hit.author_handle).close("td");
+                            page.open("td", &[])
+                                .text(&hit.word_count.to_string())
+                                .close("td");
+                            page.open("td", &[]).text(&source_label(hit)).close("td");
+                            page.close("tr");
+                        }
+                        page.close("tbody");
+                        page.close("table");
+                        page.close("div");
+                        page.close("section");
+                    }
                 }
             }
             Err(error) => {

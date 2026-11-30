@@ -177,6 +177,23 @@ async fn an_anonymous_search_is_a_document_with_real_links() {
 }
 
 #[tokio::test]
+async fn a_result_set_offers_a_first_four_comparison() {
+    let harness = Harness::new("compare").await;
+    harness.seed().await;
+
+    let (status, body) = get(harness.client(), "/search?q=Harbour", None).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert!(
+        body.contains("Compare the first four results"),
+        "the result set needs a comparison surface: {body}"
+    );
+    assert!(body.contains("<th scope=\"col\">Author</th>"), "{body}");
+    assert!(body.contains("<td>harbourkeeper</td>"), "{body}");
+    assert!(body.contains("Source: archive"), "{body}");
+    assert!(body.contains("<td>source unmeasured</td>"), "{body}");
+}
+
+#[tokio::test]
 async fn the_search_document_has_a_form_that_needs_no_script() {
     let harness = Harness::new("form").await;
     harness.seed().await;

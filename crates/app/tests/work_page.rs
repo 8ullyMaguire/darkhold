@@ -318,6 +318,10 @@ async fn a_server_document_has_a_skip_link_to_a_real_main() {
         body.contains("href=\"#main\""),
         "skip target missing: {body}"
     );
+    assert!(
+        body.contains("<main id=\"main\""),
+        "skip target has no element: {body}"
+    );
     assert!(body.contains("<main"), "main landmark missing: {body}");
 }
 

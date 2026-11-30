@@ -445,3 +445,7 @@ Decision: `warning`, `availability` and `reading_status` remain explicitly named
 ## 2026-11-28 — frontend parity UIR-12: one word count, named way back
 
 Decision: the Reading controls link keeps its `/works/{id}` href but says `Back to work`. An imported `Words:` line is replaced at the sanitising edge by the server's sum of readable units, formatted through the same `grouped_count` helper the work page uses. Rejected: adding site nav/points/badges to the Reading Room (ADR 0033/0034), changing the stored revision, and printing the raw source count beside a server projection. Spec `docs/spec-amendments/frontend-score-parity-2026-11-27.md`, plan `docs/plans/frontend-score-parity-2026-11-27.md`.
+
+## 2026-11-30 — frontend parity UIR-13: real skip path and first-four comparison
+
+Decision: every server-rendered surface that emits a skip link must target `<main id="main">`; landing and reader now emit the link too. Signed-out `/search` gains a server-rendered table of the first four results with title, author, words and source. It is not a user-selected shortlist, not a ranking, and not a new data source; the signed-in SPA keeps the account-backed shortlist from UIR-10. Rejected: a client-only fix (the signed-out page has no script), a new API field, and a static "recommended" set. Spec `docs/spec-amendments/frontend-score-parity-2026-11-27.md`, plan `docs/plans/frontend-score-parity-2026-11-27.md`.

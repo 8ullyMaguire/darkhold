@@ -247,6 +247,14 @@ async fn the_landing_page_is_a_document_with_no_script() {
         "a published work is offered: {body}"
     );
     assert!(
+        body.contains("class=\"skip-link\"") && body.contains("href=\"#main\""),
+        "the landing page needs a skip path: {body}"
+    );
+    assert!(
+        body.contains("<main id=\"main\""),
+        "skip target missing: {body}"
+    );
+    assert!(
         body.contains(&format!("/works/{WORK}/units/{UNIT}")),
         "the starter links the server-rendered reader, not an application route: {body}"
     );

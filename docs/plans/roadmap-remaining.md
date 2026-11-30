@@ -54,7 +54,9 @@ table below and not counted as open roadmap requirements. Do not start ranking f
 
 | UIR-12 | Reader has a named back path and one word count | Implemented: Reading controls link says `Back to work`, imported `Words:` line uses the work-page projection via shared `grouped_count`; canonical RED unit `E0061`/int `0 passed;1 failed`, GREEN unit `5 passed`/int `1 passed`, mutant 1 `0 passed;1 failed`, mutant 2 `4 passed;1 failed`, restored, final GREEN `5 passed`+`1 passed` |
 
-Order: UIR-0 through UIR-12 done. Final deploy/re-score remains. A docs-only commit does not start the queue.
+| UIR-13 | Skip path is real; signed-out search compares first four | Implemented: `id="main"` on work/search/landing/reader, skip link on landing/reader, first-four table with title/author/words/source; RED 4×`0 passed;1 failed`, GREEN 4×`1 passed`, three mutants red, final restored 4×`1 passed` |
+
+Order: UIR-0 through UIR-13 done. Final deploy/re-score remains. A docs-only commit does not start the queue.
 
 | # | done step | gate output | commit |
 | --- | --- | --- | --- |
