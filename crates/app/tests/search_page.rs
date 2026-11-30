@@ -107,6 +107,14 @@ impl Harness {
             ))
             .await;
         }
+        self.exec(&format!(
+            "INSERT INTO library_items (id, account_id, work_id, source_key, source_work_key, title,
+                                        source_url, source_updated_at, created_at, updated_at, version)
+             VALUES ('01959000-0000-4000-8000-0000000001a1','{ACCOUNT}','{PUBLIC_A}','archive','harbour-lights',
+                     'Harbour Lights','https://example.invalid/harbour','2026-01-02T03:04:05Z',
+                     '2026-01-01T00:00:00Z','2026-01-01T00:00:00Z',1)"
+        ))
+        .await;
     }
 }
 
@@ -261,5 +269,47 @@ async fn zero_results_name_the_narrowest_constraint_to_remove() {
     assert!(
         body.contains("source=nowhere"),
         "the narrowest constraint must be named: {body}"
+    );
+}
+
+#[tokio::test]
+async fn unapplied_constraints_are_named_instead_of_implied() {
+    let harness = Harness::new("unapplied").await;
+    harness.seed().await;
+
+    let (status, body) = get(
+        harness.client(),
+        "/search?q=Harbour&warning=major&availability=hosted&reading_status=want-to-read",
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert!(
+        body.contains("These constraints are not applied by the document search"),
+        "a constraint must never be silently claimed: {body}"
+    );
+    for name in [
+        "warning=major",
+        "availability=hosted",
+        "reading_status=want-to-read",
+    ] {
+        assert!(body.contains(name), "missing named constraint {name}: {body}");
+    }
+}
+
+#[tokio::test]
+async fn a_source_clock_is_humanised_without_inventing_precision() {
+    let harness = Harness::new("human-clock").await;
+    harness.seed().await;
+
+    let (status, body) = get(harness.client(), "/search?q=Harbour", None).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert!(
+        body.contains("updated 2 Jan 2026"),
+        "human clock expected: {body}"
+    );
+    assert!(
+        !body.contains("2026-01-02T03:04:05Z"),
+        "a raw ISO clock must not reach the reader: {body}"
     );
 }

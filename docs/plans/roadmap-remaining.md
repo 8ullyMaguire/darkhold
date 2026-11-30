@@ -50,7 +50,9 @@ table below and not counted as open roadmap requirements. Do not start ranking f
 
 | UIR-10 | Real shortlist/compare set with honest empty state | Implemented with existing `want-to-read` work status: four-work compare table, signed-out sentence `Sign in to keep a shortlist. Nothing is saved on this device.`, no localStorage/new table/XW-1; component RED import failure -> GREEN `33 passed`, mutations `1 failed` and `1 failed/31 passed`, restored |
 
-Order: UIR-0 through UIR-10 done. UIR-11/UIR-12 remain. A docs-only commit does not start the queue.
+| UIR-11 | Named constraints filter or are named as unapplied; clocks are legible | Implemented: warning/availability/reading_status stay explicitly named as not applied, raw ISO clock renders `updated 2 Jan 2026`; canonical RED `7 passed/1 failed`, fixture-corrected GREEN `8 passed`, mutant 1c `0 passed/1 failed`, mutant 2 `0 passed/1 failed`, restored, final GREEN `8 passed` |
+
+Order: UIR-0 through UIR-11 done. UIR-12 remains. A docs-only commit does not start the queue.
 
 | # | done step | gate output | commit |
 | --- | --- | --- | --- |

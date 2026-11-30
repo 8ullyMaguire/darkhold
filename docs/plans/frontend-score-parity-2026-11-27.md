@@ -942,7 +942,61 @@ After the final deploy, `/search?q=Harbour` must show `updated 2 Jan 2026` where
 
 ### Status
 
-Pending. Paste RED/GREEN/mutation/live output here when the card closes.
+Closed 2026-11-28. Kept warning/availability/reading-status explicitly named as not applied; added a human source-day renderer at the document-search edge.
+
+```text
+# Canonical RED:
+test result: FAILED. 7 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 12.91s
+RED_EXIT=101
+# The failing test was a_source_clock_is_humanised_without_inventing_precision.
+# unapplied_constraints_are_named_instead_of_implied already passed.
+
+# First GREEN attempt:
+test result: FAILED. 7 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 106.79s
+GREEN_EXIT=101
+# Cause was the test fixture: the library_items row omitted work_id, so the search
+# query could not attach its source clock and printed "source unmeasured".
+# The fixture was corrected to include work_id='{PUBLIC_A}'. Production unchanged.
+
+# Final GREEN after fixture correction:
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 21.08s
+GREEN_EXIT=0
+
+# Host note: the durable rerun was necessary because the first /tmp log arm was
+# lost across an interruption; the tracked rerun wrote target/uir11-green2.log.
+```
+
+Mutant 1a (raw ISO clock, helper left unused) gave `MUT1_EXIT=101` but failed only because `build.warnings` denies an unused function, not because the assertion broke. Rejected: a red that does not exercise the claim is not proof. Restored the call and mutated the month inside the still-used helper instead.
+
+```text
+# Mutant 1b — month shifted with saturating_sub(2) still printed Jan:
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 7 filtered out; finished in 18.97s
+MUT1B_EXIT=0
+# Rejected: saturating_sub clamps January to 0, so the mutation never changed the output.
+
+# Mutant 1c — month uses month % 12, making January render Feb:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7 filtered out; finished in 79.83s
+MUT1C_EXIT=101
+# Rendered "Source: archive · updated 2 Feb 2026"; assertion wanted "2 Jan 2026".
+# Restored MONTHS[month - 1] byte-for-byte.
+```
+
+```text
+# Mutant 2 — "not applied" -> "applied":
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7 filtered out; finished in 53.63s
+MUT2_EXIT=101
+# Rendered "These constraints are applied by the document search: ..."; assertion required "not applied".
+# Restored byte-for-byte.
+```
+
+Live signed-out/signed-in DOM acceptance is deferred to the final deploy and re-score. XW-1 and the Polaris bar were untouched throughout.
+
+Final restored-tree confirmation:
+
+```text
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 63.69s
+FINAL_EXIT=0
+```
 
 ---
 

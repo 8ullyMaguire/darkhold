@@ -437,3 +437,7 @@ Decision: hosted provenance renders `Readable here — this instance holds the t
 ## 2026-11-28 — frontend parity UIR-10: shortlist is a stored reading status
 
 Decision: the compare/shortlist set reuses the existing per-account `want-to-read` row behind `/works/{id}/reading-status`. The UI says `Shortlist` / `On shortlist`, caps comparison at four works, and offers a compare table of author, words and availability from server result facts. Signed-out readers get `Sign in to keep a shortlist. Nothing is saved on this device.` Rejected: a new table, a migration, a new endpoint, localStorage mocks, pairwise voting and a live `NO VERDICT` surface — XW-1 remains parked. Spec `docs/spec-amendments/frontend-score-parity-2026-11-27.md`, plan `docs/plans/frontend-score-parity-2026-11-27.md`.
+
+## 2026-11-28 — frontend parity UIR-11: honest clocks, no invented filters
+
+Decision: `warning`, `availability` and `reading_status` remain explicitly named as not applied in anonymous document search. Implementing them would need new dual-dialect joins and a `SearchFilters` change; that is a data-model change, not a copy fix, and the not-applied sentence already tells the truth. A raw source clock is rendered as a calendar day (`2 Jan 2026`), with an unreadable clock named rather than guessed. Stored data and the JSON API are untouched. Spec `docs/spec-amendments/frontend-score-parity-2026-11-27.md`, plan `docs/plans/frontend-score-parity-2026-11-27.md`.

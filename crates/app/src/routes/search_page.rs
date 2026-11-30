@@ -24,6 +24,33 @@ use crate::state::AppState;
 /// reader; saying "at most 50" is honest where a total would have to run the query twice.
 const MAX_HITS: i64 = 50;
 
+const MONTHS: [&str; 12] = [
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
+
+/// Render the source's own calendar day without claiming a time-of-day precision the source may
+/// not have. An unreadable clock is named, never echoed as an ISO blob or guessed.
+fn human_source_day(raw: &str) -> String {
+    let Some(date) = raw.get(..10) else {
+        return "source clock unreadable".to_string();
+    };
+    let parts = date.split('-').collect::<Vec<_>>();
+    let [year, month, day] = parts.as_slice() else {
+        return "source clock unreadable".to_string();
+    };
+    let (Ok(year), Ok(month), Ok(day)) = (
+        year.parse::<u32>(),
+        month.parse::<usize>(),
+        day.parse::<u32>(),
+    ) else {
+        return "source clock unreadable".to_string();
+    };
+    if year < 1970 || !(1..=12).contains(&month) || !(1..=31).contains(&day) {
+        return "source clock unreadable".to_string();
+    }
+    format!("{day} {} {year}", MONTHS[month - 1])
+}
+
 /// The closed sort vocabulary shown by the document form. Anything else is named, never silently replaced.
 const SORTS: [&str; 8] = [
     "for-you",
@@ -352,7 +379,10 @@ async fn search_page(
                             format!("Source: {}", hit.source_key)
                         };
                         if !hit.source_updated_at.trim().is_empty() {
-                            source.push_str(&format!(" · updated {}", hit.source_updated_at));
+                            source.push_str(&format!(
+                                " · updated {}",
+                                human_source_day(&hit.source_updated_at)
+                            ));
                         }
                         page.open("p", &[("class", "source")])
                             .text(&source)

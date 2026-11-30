@@ -540,3 +540,12 @@ Owner choice: finish UIR-9 first, then run the one full `scripts/gate.sh all` at
 - The first GREEN attempt had two test-side faults: a stale UIR-2 copy expectation (`Points elsewhere`) and a new test that shortlisted only one of two works. Both assertions were corrected, not the product.
 - Mutation 1 (signed-out sentence): `1 failed`, `MUT1_EXIT=1`, restored. Mutation 2 (persisted status `reading`): `1 failed | 31 passed`, `MUT2_EXIT=1`, restored.
 - A stalled Vitest arm was killed by exact PID after confirming its own esbuild service at `futex_do_wait`, 0.1% CPU; a known-good file then passed in 76s. XW-1 and the Polaris bar untouched.
+
+## 2026-11-28 — frontend parity UIR-11 checkpoint
+
+- Kept warning/availability/reading-status explicitly named as not applied; added a human source-day renderer at the document-search edge. No new filter joins, no stored-data or JSON API change.
+- Canonical RED: `7 passed; 1 failed`, `RED_EXIT=101`. The clock test failed; the honesty test already passed.
+- First GREEN attempt failed for a test fixture reason: the library_items row omitted `work_id`, so the search query printed `source unmeasured`. Fixture corrected; production unchanged.
+- Final GREEN: `8 passed; 0 failed`, `GREEN_EXIT=0`, from durable log `target/uir11-green2.log` after an earlier `/tmp` log arm was lost across interruption.
+- Two weak/invalid mutants were rejected: one reddened only on denied warnings, one clamped January and stayed green. Valid mutants reddened the clock assertion (`2 Feb 2026`) and the honesty assertion (`applied` instead of `not applied`), both `0 passed; 1 failed`, both restored.
+- Final restored-tree GREEN: `8 passed; 0 failed`, `FINAL_EXIT=0`. Live acceptance is deferred to the final deploy/re-score.
