@@ -54,6 +54,7 @@ use crate::auth::MaybeSession;
 use crate::html::Html;
 use crate::http::{ApiError, ApiResult};
 use crate::routes::works::{actor_for, parse_unit_id, parse_work_id, reading_decision, Reading};
+use crate::routes::work_page::grouped_count;
 use crate::state::AppState;
 
 /// The cookie that carries a reader's reveal.
@@ -402,10 +403,16 @@ async fn read_unit_page(
     // crawl deep enough to reach a unit page. Re-running the sanitiser over an already-sanitised body is idempotent and
     // costs one pass over the text; it repairs every row written by any import path, including ones this build has not
     // seen.
+    let work_words: i64 = units
+        .iter()
+        .filter(|candidate| candidate.current_revision_id.is_some())
+        .map(|candidate| candidate.word_count)
+        .sum();
     let sanitized: Option<String> = revision.as_ref().map(|revision| {
         normalize_imported_body(
             &darkhold_scrapers::sanitize::sanitize_fragment(&revision.sanitized_html, None),
             Some(&work.title),
+            Some(work_words),
         )
     });
     let body = render_page(
@@ -889,7 +896,11 @@ fn work_search_matches(
 /// The sanitiser emits exact tag names with no attributes, so the closed input makes literal
 /// replacement sufficient. The reader keeps its own single `h1`; imported headings become small
 /// uppercase lines rather than competing titles.
-fn normalize_imported_body(html: &str, work_title: Option<&str>) -> String {
+fn normalize_imported_body(
+    html: &str,
+    work_title: Option<&str>,
+    work_words: Option<i64>,
+) -> String {
     let mut out = html.to_owned();
     for level in 1..=6 {
         out = out.replace(
@@ -902,6 +913,21 @@ fn normalize_imported_body(html: &str, work_title: Option<&str>) -> String {
         let from = format!("<p>{label}");
         let to = format!("<p class=\"reader-imported-meta\">{label}");
         out = out.replace(&from, &to);
+    }
+    if let Some(total) = work_words.filter(|value| *value > 0) {
+        let marker = "<p class=\"reader-imported-meta\">Words:";
+        let replacement = format!(" {}", grouped_count(total));
+        let mut cursor = 0;
+        while let Some(relative) = out[cursor..].find(marker) {
+            let start = cursor + relative;
+            let value_start = start + marker.len();
+            let Some(value_end) = out[value_start..].find("</p>") else {
+                break;
+            };
+            let end = value_start + value_end;
+            out.replace_range(value_start..end, &replacement);
+            cursor = value_start + replacement.len();
+        }
     }
     // The bar already names the work. An importer that puts the title at the top of the body
     // makes the reader say the same thing twice; drop that one heading, never a chapter heading.
@@ -950,7 +976,7 @@ mod ui_tests {
     #[test]
     fn imported_headings_become_quiet_paragraphs() {
         let html = "<h1>Planeswalker</h1><p>Published: 2025-06-29</p><h2>chapter 1</h2>";
-        let out = normalize_imported_body(html, None);
+        let out = normalize_imported_body(html, None, None);
         assert!(!out.contains("<h1>"));
         assert!(!out.contains("<h2>"));
         assert!(out.contains("<p class=\"reader-imported-heading\">Planeswalker</p>"));
@@ -963,6 +989,7 @@ mod ui_tests {
         let out = normalize_imported_body(
             html,
             Some("Planeswalker: Ashes in Eternity [ASOIAF/MULTICROSS]"),
+            None,
         );
         assert!(
             !out.contains("Ashes in Eternity"),
@@ -978,6 +1005,7 @@ mod ui_tests {
         let out = normalize_imported_body(
             html,
             Some("Planeswalker: Ashes in Eternity [ASOIAF/MULTICROSS]"),
+            None,
         );
         assert!(
             !out.contains("PLANESWALKER"),
@@ -992,12 +1020,25 @@ mod ui_tests {
         let out = normalize_imported_body(
             html,
             Some("Planeswalker: Ashes in Eternity [ASOIAF/MULTICROSS]"),
+            None,
         );
         assert_eq!(
             out.matches("Planeswalker: Ashes in Eternity").count(),
             1,
             "one body mention: {out}"
         );
+        assert!(out.contains("Prose."));
+    }
+
+    #[test]
+    fn an_imported_word_count_uses_the_work_projection() {
+        let html = "<p>Words: 6220</p><p>Prose.</p>";
+        let out = normalize_imported_body(html, None, Some(5367));
+        assert!(
+            out.contains("<p class=\"reader-imported-meta\">Words: 5,367</p>"),
+            "one projection must own the word count: {out}"
+        );
+        assert!(!out.contains("6220"), "raw source count leaked: {out}");
         assert!(out.contains("Prose."));
     }
 }
@@ -1188,7 +1229,7 @@ fn render_page(
         ],
     );
     page.open("a", &[("href", &work_href(work))])
-        .text("Work")
+        .text("Back to work")
         .close("a");
     if units.len() > 1 {
         page.open("a", &[("href", "#contents")])

@@ -57,7 +57,7 @@ fn plain_summary(raw: &str) -> String {
         .to_string()
 }
 
-fn grouped_count(value: i64) -> String {
+pub(crate) fn grouped_count(value: i64) -> String {
     let digits = value.unsigned_abs().to_string();
     let mut parts = Vec::new();
     let mut rest = digits.as_str();

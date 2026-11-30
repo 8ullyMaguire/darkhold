@@ -824,3 +824,21 @@ async fn the_reader_can_search_the_work_with_a_server_form() {
     assert!(body.contains("The body of unit number 1."), "{body}");
     assert!(!body.contains("<script"), "search needs no script: {body}");
 }
+
+#[tokio::test]
+async fn the_reader_names_its_back_path() {
+    let harness = Harness::new("back-path").await;
+    let mut client = harness.client();
+    let (work_id, first_unit, _) = published_work_with_two_units(&mut client, "backreader").await;
+
+    let (status, body, _) = client
+        .get(&format!("/works/{work_id}/units/{first_unit}"))
+        .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert!(body.contains("aria-label=\"Reading controls\""), "{body}");
+    assert!(
+        body.contains(&format!("href=\"/works/{work_id}\"")),
+        "the link still points to the work: {body}"
+    );
+    assert!(body.contains(">Back to work</a>"), "name the way back: {body}");
+}

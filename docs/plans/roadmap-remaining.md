@@ -52,7 +52,9 @@ table below and not counted as open roadmap requirements. Do not start ranking f
 
 | UIR-11 | Named constraints filter or are named as unapplied; clocks are legible | Implemented: warning/availability/reading_status stay explicitly named as not applied, raw ISO clock renders `updated 2 Jan 2026`; canonical RED `7 passed/1 failed`, fixture-corrected GREEN `8 passed`, mutant 1c `0 passed/1 failed`, mutant 2 `0 passed/1 failed`, restored, final GREEN `8 passed` |
 
-Order: UIR-0 through UIR-11 done. UIR-12 remains. A docs-only commit does not start the queue.
+| UIR-12 | Reader has a named back path and one word count | Implemented: Reading controls link says `Back to work`, imported `Words:` line uses the work-page projection via shared `grouped_count`; canonical RED unit `E0061`/int `0 passed;1 failed`, GREEN unit `5 passed`/int `1 passed`, mutant 1 `0 passed;1 failed`, mutant 2 `4 passed;1 failed`, restored, final GREEN `5 passed`+`1 passed` |
+
+Order: UIR-0 through UIR-12 done. Final deploy/re-score remains. A docs-only commit does not start the queue.
 
 | # | done step | gate output | commit |
 | --- | --- | --- | --- |

@@ -1115,7 +1115,48 @@ After the final deploy, the reader at the pinned measurement URL must show an ex
 
 ### Status
 
-Pending. Paste RED/GREEN/mutation/live output here when the card closes.
+Closed 2026-11-28. The Reading controls back link is named `Back to work`, and an imported `Words:` line is replaced by the server's own readable-unit sum through the shared `grouped_count`.
+
+```text
+# Canonical RED — unit test:
+error[E0061]: this function takes 2 arguments but 3 arguments were supplied
+RED_UNIT_EXIT=101
+
+# Canonical RED — integration test:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 11 filtered out; finished in 73.67s
+RED_INT_EXIT=101
+
+# GREEN — restored implementation:
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 305 filtered out; finished in 0.01s
+GREEN_UNIT_EXIT=0
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 11 filtered out; finished in 24.70s
+GREEN_INT_EXIT=0
+```
+
+```text
+# Mutant 1 — back label reverted to "Work":
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 11 filtered out; finished in 11.55s
+MUT1_EXIT=101
+# Restored "Back to work" byte-for-byte.
+```
+
+```text
+# Mutant 2 — word count not grouped (total + 1):
+test result: FAILED. 4 passed; 1 failed; 0 ignored; 0 measured; 305 filtered out; finished in 2.17s
+MUT2_EXIT=101
+# Restored grouped_count(total) byte-for-byte.
+```
+
+Live wayfinding and word-count DOM acceptance are deferred to the final deploy and re-score. ADR 0033/0034 invariants were not touched.
+
+Final restored-tree confirmation:
+
+```text
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 305 filtered out; finished in 0.49s
+FINAL_UNIT_EXIT=0
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 11 filtered out; finished in 27.67s
+FINAL_INT_EXIT=0
+```
 
 ---
 

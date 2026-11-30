@@ -441,3 +441,7 @@ Decision: the compare/shortlist set reuses the existing per-account `want-to-rea
 ## 2026-11-28 — frontend parity UIR-11: honest clocks, no invented filters
 
 Decision: `warning`, `availability` and `reading_status` remain explicitly named as not applied in anonymous document search. Implementing them would need new dual-dialect joins and a `SearchFilters` change; that is a data-model change, not a copy fix, and the not-applied sentence already tells the truth. A raw source clock is rendered as a calendar day (`2 Jan 2026`), with an unreadable clock named rather than guessed. Stored data and the JSON API are untouched. Spec `docs/spec-amendments/frontend-score-parity-2026-11-27.md`, plan `docs/plans/frontend-score-parity-2026-11-27.md`.
+
+## 2026-11-28 — frontend parity UIR-12: one word count, named way back
+
+Decision: the Reading controls link keeps its `/works/{id}` href but says `Back to work`. An imported `Words:` line is replaced at the sanitising edge by the server's sum of readable units, formatted through the same `grouped_count` helper the work page uses. Rejected: adding site nav/points/badges to the Reading Room (ADR 0033/0034), changing the stored revision, and printing the raw source count beside a server projection. Spec `docs/spec-amendments/frontend-score-parity-2026-11-27.md`, plan `docs/plans/frontend-score-parity-2026-11-27.md`.

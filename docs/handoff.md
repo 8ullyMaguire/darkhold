@@ -549,3 +549,10 @@ Owner choice: finish UIR-9 first, then run the one full `scripts/gate.sh all` at
 - Final GREEN: `8 passed; 0 failed`, `GREEN_EXIT=0`, from durable log `target/uir11-green2.log` after an earlier `/tmp` log arm was lost across interruption.
 - Two weak/invalid mutants were rejected: one reddened only on denied warnings, one clamped January and stayed green. Valid mutants reddened the clock assertion (`2 Feb 2026`) and the honesty assertion (`applied` instead of `not applied`), both `0 passed; 1 failed`, both restored.
 - Final restored-tree GREEN: `8 passed; 0 failed`, `FINAL_EXIT=0`. Live acceptance is deferred to the final deploy/re-score.
+
+## 2026-11-28 — frontend parity UIR-12 checkpoint
+
+- Reading controls now say `Back to work` with the same `/works/{id}` href. Imported `Words:` lines use the server's readable-unit sum through the shared `grouped_count`; stored revisions unchanged.
+- RED: unit `error[E0061]` (`RED_UNIT_EXIT=101`), integration `0 passed; 1 failed` (`RED_INT_EXIT=101`). GREEN: unit `5 passed`, integration `1 passed`.
+- Mutant 1 (label reverted): `0 passed; 1 failed`, `MUT1_EXIT=101`, restored. Mutant 2 (`total + 1`): `4 passed; 1 failed`, `MUT2_EXIT=101`, restored.
+- Final restored-tree GREEN: unit `5 passed`, `FINAL_UNIT_EXIT=0`; integration `1 passed`, `FINAL_INT_EXIT=0`. ADR 0033/0034 and XW-1 untouched.
