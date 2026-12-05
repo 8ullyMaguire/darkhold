@@ -220,6 +220,36 @@ pub fn verify_rsa(
         .map_err(|_| "the signature does not verify against the peer's key".to_owned())
 }
 
+/// Sign a request this instance sends.
+///
+/// Mirrors [`signing_string`]: the covered headers appear in the same order `check` verifies them, because a
+/// signature the sender and the receiver disagree about the string for is a signature that never verifies.
+/// `key_id` is the URL of the public key the peer will fetch — `<base>/federation/actor#main-key` for the
+/// instance actor.
+pub fn sign(
+    key: &rsa::RsaPrivateKey,
+    key_id: &str,
+    method: &str,
+    target: &str,
+    host: &str,
+    date: &str,
+    digest: &str,
+    content_type: &str,
+) -> Result<String, String> {
+    use rsa::pkcs1v15::SigningKey;
+    use rsa::signature::{SignatureEncoding, Signer};
+    let input = format!(
+        "(request-target): {} {target}\nhost: {host}\ndate: {date}\ndigest: {digest}\ncontent-type: {content_type}",
+        method.to_ascii_lowercase()
+    );
+    let signing_key = SigningKey::<Sha256>::new(key.clone());
+    let signature = signing_key.sign(input.as_bytes());
+    let sig = base64::engine::general_purpose::STANDARD.encode(signature.to_bytes());
+    Ok(format!(
+        "keyId=\"{key_id}\",algorithm=\"rsa-sha256\",headers=\"(request-target) host date digest content-type\",signature=\"{sig}\""
+    ))
+}
+
 /// Peer signing keys, fetched at most once each.
 ///
 /// Cloneable and shared: one cache per instance, not one per request. A fetch failure is **not** cached — a peer whose host was

@@ -31,7 +31,75 @@ use darkhold_domain::error::AppError;
 
 /// The well-known routes.
 pub fn router() -> Router<AppState> {
-    Router::new().route("/.well-known/taste-fingerprint.json", get(fingerprint))
+    Router::new()
+        .route("/.well-known/taste-fingerprint.json", get(fingerprint))
+        .route("/.well-known/webfinger", get(webfinger))
+}
+
+/// The handle peers resolve: the instance actor's acct name. Stable, because it is written into peer
+/// address books — changing it orphans every follow this instance has.
+pub const INSTANCE_ACTOR: &str = "darkhold";
+
+#[derive(Debug, serde::Deserialize)]
+pub struct WebFingerQuery {
+    pub resource: String,
+}
+
+/// Resolve `acct:darkhold@<host>` to the instance actor.
+///
+/// Returned as a value rather than assembled inside the handler so the resolution rules are testable
+/// without a live `AppState`: the shape is small, the matching is where the bugs are.
+///
+/// The host is compared including the port when the deployment has one, because `acct:darkhold@127.0.0.1:8098`
+/// and `acct:darkhold@127.0.0.1:8099` are two instances — matching only the host name would let a lab
+/// resolve the wrong one.
+#[must_use]
+pub fn webfinger_document(base_url: &str, resource: &str) -> Option<Value> {
+    let rest = resource.strip_prefix("acct:")?;
+    let (name, host) = rest.split_once('@')?;
+    if !name.eq_ignore_ascii_case(INSTANCE_ACTOR) {
+        return None;
+    }
+    let base = url::Url::parse(base_url).ok()?;
+    let base_host = base.host_str()?;
+    let authority = match base.port() {
+        Some(port) => format!("{base_host}:{port}"),
+        None => base_host.to_owned(),
+    };
+    if !host.eq_ignore_ascii_case(&authority) {
+        return None;
+    }
+    Some(serde_json::json!({
+        "subject": format!("acct:{INSTANCE_ACTOR}@{authority}"),
+        "links": [{
+            "rel": "self",
+            "type": "application/activity+json",
+            "href": format!("{base_url}/federation/actor"),
+        }],
+    }))
+}
+
+async fn webfinger(
+    State(state): State<AppState>,
+    MaybeSession(_session): MaybeSession,
+    axum::extract::Query(query): axum::extract::Query<WebFingerQuery>,
+) -> ApiResult<axum::response::Response> {
+    use axum::response::IntoResponse;
+    let document = webfinger_document(&state.config().site.base_url, &query.resource).ok_or(
+        ApiError(AppError::NotFound {
+            resource: "webfinger resource",
+        }),
+    )?;
+    // `application/jrd+json` is what the WebFinger RFC names and what Mastodon-shaped peers expect;
+    // `application/json` is answered by many servers and read by few strict clients.
+    Ok((
+        [(
+            axum::http::header::CONTENT_TYPE,
+            "application/jrd+json",
+        )],
+        serde_json::to_string(&document).map_err(|e| ApiError(AppError::Internal(e.into())))?,
+    )
+        .into_response())
 }
 
 /// This instance's own fingerprint, or `None` when it has not published one.
@@ -111,4 +179,51 @@ fn weights_from(vector: &Value) -> std::collections::BTreeMap<String, f64> {
                 .collect()
         })
         .unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_instance_handle_resolves_to_the_actor() {
+        let doc = webfinger_document(
+            "https://darkhold.polarisocial.xyz",
+            "acct:darkhold@darkhold.polarisocial.xyz",
+        )
+        .expect("the instance handle must resolve");
+        assert_eq!(
+            doc["subject"],
+            "acct:darkhold@darkhold.polarisocial.xyz"
+        );
+        assert_eq!(
+            doc["links"][0]["href"],
+            "https://darkhold.polarisocial.xyz/federation/actor"
+        );
+        assert_eq!(doc["links"][0]["rel"], "self");
+    }
+
+    #[test]
+    fn another_name_on_the_same_host_is_not_the_instance() {
+        assert!(webfinger_document(
+            "https://darkhold.polarisocial.xyz",
+            "acct:someone@darkhold.polarisocial.xyz"
+        )
+        .is_none());
+    }
+
+    #[test]
+    fn a_port_is_part_of_the_instance_identity() {
+        // The two-node lab runs both instances on 127.0.0.1; matching only the host would answer for the peer.
+        assert!(webfinger_document(
+            "http://127.0.0.1:8098",
+            "acct:darkhold@127.0.0.1:8099"
+        )
+        .is_none());
+        assert!(webfinger_document(
+            "http://127.0.0.1:8098",
+            "acct:darkhold@127.0.0.1:8098"
+        )
+        .is_some());
+    }
 }

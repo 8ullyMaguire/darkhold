@@ -618,3 +618,99 @@ pub async fn mark_queue_failed(db: &Database, id: &str) -> Result<()> {
     }
     Ok(())
 }
+
+/// Existing follow or a new one: `(id, created)`.
+///
+/// Peers retry. `create_follow` is an INSERT against a UNIQUE pair, so a retried Follow is an error on the
+/// second attempt and the inbox would answer a delivered-but-unrecorded state. This is the idempotent door
+/// the inbox uses; `create_follow` stays as it is for callers that want the violation.
+pub async fn ensure_follow(
+    db: &Database,
+    follower_id: &str,
+    followed_id: &str,
+) -> Result<(String, bool)> {
+    const SELECT: &str =
+        "SELECT id FROM ap_follows WHERE follower_actor_id = $1 AND followed_actor_id = $2";
+    let existing: Option<(String,)> = match db.backend() {
+        Backend::Sqlite => {
+            sqlx::query_as("SELECT id FROM ap_follows WHERE follower_actor_id = ? AND followed_actor_id = ?")
+                .bind(follower_id)
+                .bind(followed_id)
+                .fetch_optional(db.sqlite_pool().expect("sqlite"))
+                .await?
+        }
+        Backend::Postgres => {
+            sqlx::query_as(SELECT)
+                .bind(follower_id)
+                .bind(followed_id)
+                .fetch_optional(db.postgres_pool().expect("postgres"))
+                .await?
+        }
+    };
+    if let Some((id,)) = existing {
+        return Ok((id, false));
+    }
+    Ok((create_follow(db, follower_id, followed_id).await?, true))
+}
+
+/// The stored payload of one activity, for the delivery worker.
+pub async fn activity_payload(db: &Database, activity_id: &str) -> Result<Option<String>> {
+    let row: Option<(String,)> = match db.backend() {
+        Backend::Sqlite => {
+            sqlx::query_as("SELECT payload FROM ap_activities WHERE id = ?")
+                .bind(activity_id)
+                .fetch_optional(db.sqlite_pool().expect("sqlite"))
+                .await?
+        }
+        Backend::Postgres => {
+            sqlx::query_as("SELECT payload::text FROM ap_activities WHERE id = $1")
+                .bind(activity_id)
+                .fetch_optional(db.postgres_pool().expect("postgres"))
+                .await?
+        }
+    };
+    Ok(row.map(|(payload,)| payload))
+}
+
+/// Record a failed delivery attempt, retrying until `max_attempts`.
+///
+/// The queue's three states made `failed` terminal on the first error — a peer with a sixty-second outage
+/// lost the activity for good. Retrying keeps the row `pending` until the budget is spent, then says
+/// `failed` and stops.
+pub async fn mark_queue_retry(db: &Database, id: &str, max_attempts: i64) -> Result<()> {
+    match db.backend() {
+        Backend::Sqlite => {
+            sqlx::query("UPDATE federation_queue SET attempts = attempts + 1, status = CASE WHEN attempts + 1 >= ? THEN 'failed' ELSE 'pending' END WHERE id = ?")
+                .bind(max_attempts).bind(id)
+                .execute(db.sqlite_pool().expect("sqlite")).await?;
+        }
+        Backend::Postgres => {
+            sqlx::query("UPDATE federation_queue SET attempts = attempts + 1, status = CASE WHEN attempts + 1 >= $1 THEN 'failed' ELSE 'pending' END WHERE id = $2")
+                .bind(max_attempts).bind(id)
+                .execute(db.postgres_pool().expect("postgres")).await?;
+        }
+    }
+    Ok(())
+}
+
+/// The payloads of `Create` activities, newest first, for the public outbox.
+///
+/// Only `Create`: an outbox is what the instance *published*, not the Accept/Follow bookkeeping that made the
+/// publishing possible. A peer reading the outbox to find content should not get a stream of handshakes.
+pub async fn public_activities(db: &Database, limit: i64) -> Result<Vec<String>> {
+    let rows: Vec<(String,)> = match db.backend() {
+        Backend::Sqlite => {
+            sqlx::query_as("SELECT payload FROM ap_activities WHERE activity_type = 'Create' ORDER BY created_at DESC LIMIT ?")
+                .bind(limit)
+                .fetch_all(db.sqlite_pool().expect("sqlite"))
+                .await?
+        }
+        Backend::Postgres => {
+            sqlx::query_as("SELECT payload::text FROM ap_activities WHERE activity_type = 'Create' ORDER BY created_at DESC LIMIT $1")
+                .bind(limit)
+                .fetch_all(db.postgres_pool().expect("postgres"))
+                .await?
+        }
+    };
+    Ok(rows.into_iter().map(|(payload,)| payload).collect())
+}

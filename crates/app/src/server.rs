@@ -132,6 +132,13 @@ pub async fn serve(config: Config, db: Database, args: &ServeArgs) -> Result<()>
     }
 
     let state = AppState::new(config.clone(), db);
+    // The actor document serves `load_public_key_pem`, and every outbound request is signed with
+    // `signing_key()`. Both read files under the config dir and both create them on first use; preparing the
+    // keypair here means the document a peer fetches at any point after startup is a key this process holds.
+    // Best-effort: a read-only config dir logs and the bundled fallback document is still served.
+    if let Err(error) = crate::keys::generate_keypair() {
+        tracing::warn!(%error, "the federation keypair could not be prepared at startup");
+    }
     let backend = state.db().backend().as_str();
 
     // The catalogue a reader chooses from is the adapters this build carries (M70-13). `upsert_source` claimed in its
@@ -272,6 +279,27 @@ pub async fn serve(config: Config, db: Database, args: &ServeArgs) -> Result<()>
         tokio::spawn(async move {
             if let Err(error) = worker.run(&worker_state, shutdown_signal()).await {
                 tracing::error!(%error, "the worker stopped with an error");
+            }
+        });
+    }
+
+    // Outbound ActivityPub. The queue, its enqueue and its "sent" transition shipped in M43 with nothing
+    // reading them; a peer could follow this instance, be recorded, and never hear an Accept. Ten seconds
+    // because that is a human noticing a follow went through, and a pass over an empty queue is one SELECT.
+    {
+        let delivery_state = state.clone();
+        tokio::spawn(async move {
+            let mut ticker = tokio::time::interval(std::time::Duration::from_secs(10));
+            ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+            loop {
+                ticker.tick().await;
+                match crate::ap_delivery::drain(&delivery_state, 20).await {
+                    Ok((0, 0)) => {}
+                    Ok((sent, failed)) => {
+                        tracing::info!(sent, failed, "ActivityPub delivery pass");
+                    }
+                    Err(error) => tracing::warn!(%error, "ActivityPub delivery pass failed"),
+                }
             }
         });
     }

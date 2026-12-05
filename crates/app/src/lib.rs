@@ -10,6 +10,7 @@
 //! elasticity of separate services.
 
 pub mod ai;
+pub mod ap_delivery;
 pub mod assets;
 pub mod atproto;
 pub mod auth;

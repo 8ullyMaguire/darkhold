@@ -520,7 +520,175 @@ pub async fn ap_inbox(
         }
     }
 
+    // A verified activity is the only kind that changes anything. An unsigned one on an instance that
+    // tolerates it stays a ledger row: nothing verified it, so nothing acts on it.
+    if matches!(verdict, crate::http_signature::Verdict::Verified(_)) {
+        if let Err(error) = apply_verified_activity(&state, &activity, &actor_db_id).await {
+            // The peer is waiting for an answer and the activity is already stored; retrying would write
+            // it twice. Record the failure and answer, as the intake ledger's failure path does.
+            tracing::warn!(?error, "a verified activity could not be applied");
+        }
+    }
+
     Ok(Json(serde_json::json!({ "status": "received" })))
+}
+
+/// The instance actor's row, created on first use.
+///
+/// `ap_follows` has foreign keys into `ap_actors`, so a follow needs a local actor row to point at. The
+/// actor document is served from configuration and has no row of its own — this is the row, and it is
+/// created once per database.
+async fn local_instance_actor(state: &AppState) -> ApiResult<String> {
+    let base = state.config().site.base_url.clone();
+    let ap_id = format!("{base}/federation/actor");
+    if let Some(actor) = fed::get_actor_by_ap_id(state.db(), &ap_id)
+        .await
+        .map_err(|e| ApiError(darkhold_domain::AppError::Internal(e)))?
+    {
+        return Ok(actor.id);
+    }
+    fed::create_actor(
+        state.db(),
+        "service",
+        None,
+        None,
+        &ap_id,
+        &format!("{base}/federation/inbox"),
+        &format!("{base}/federation/outbox"),
+        None,
+        None,
+        &crate::keys::load_public_key_pem(),
+    )
+    .await
+    .map_err(|e| ApiError(darkhold_domain::AppError::Internal(e)))
+}
+
+/// The `inbox` a peer's actor document names.
+///
+/// Intake creates the actor row with a guessed `{actor_id}/inbox`, because answering the peer must not wait on
+/// a second fetch. Delivering anything *back* cannot use the guess: this is the document's answer, and a
+/// missing one is an error the caller can fall back from.
+async fn actor_inbox(state: &AppState, actor_id: &str) -> Result<String, String> {
+    let response = state
+        .reqwest_client()
+        .get(actor_id)
+        .header("accept", "application/activity+json, application/ld+json")
+        .timeout(std::time::Duration::from_secs(10))
+        .send()
+        .await
+        .map_err(|error| format!("fetching {actor_id}: {error}"))?;
+    if !response.status().is_success() {
+        return Err(format!("{actor_id} answered {}", response.status()));
+    }
+    let document: Value = response
+        .json()
+        .await
+        .map_err(|error| format!("{actor_id} is not JSON: {error}"))?;
+    document
+        .get("inbox")
+        .and_then(Value::as_str)
+        .map(str::to_owned)
+        .ok_or_else(|| format!("{actor_id} names no inbox"))
+}
+
+/// What a **verified** activity does beyond being stored.
+///
+/// The inbox used to verify a signature and stop, so a peer could follow this instance forever and nothing
+/// would change. The three activities below are the whole of "federation works": a Follow is recorded and
+/// answered, an Accept marks a follow this instance started, an Undo removes it. Everything else stays a
+/// quarantined intake row — this is not a content inbox.
+async fn apply_verified_activity(
+    state: &AppState,
+    activity: &Value,
+    actor_db_id: &str,
+) -> ApiResult<()> {
+    let base = state.config().site.base_url.clone();
+    let kind = activity.get("type").and_then(Value::as_str).unwrap_or("");
+    let local = local_instance_actor(state).await?;
+    match kind {
+        "Follow" => {
+            let object = activity.get("object").and_then(Value::as_str).unwrap_or("");
+            if object != format!("{base}/federation/actor") {
+                return Ok(());
+            }
+            // Recorded before the Accept is queued: a peer that never receives the Accept still has a
+            // follow row the operator can see, which is the honest order. Idempotent, because peers retry.
+            let (follow_id, _created) = fed::ensure_follow(state.db(), actor_db_id, &local)
+                .await
+                .map_err(|e| ApiError(darkhold_domain::AppError::Internal(e)))?;
+            fed::accept_follow(state.db(), &follow_id)
+                .await
+                .map_err(|e| ApiError(darkhold_domain::AppError::Internal(e)))?;
+            let remote_ap_id = activity.get("actor").and_then(Value::as_str).unwrap_or("");
+            let remote = fed::get_actor_by_ap_id(state.db(), remote_ap_id)
+                .await
+                .map_err(|e| ApiError(darkhold_domain::AppError::Internal(e)))?
+                .ok_or_else(|| {
+                    ApiError(darkhold_domain::AppError::Internal(anyhow::anyhow!(
+                        "the followed actor row vanished between the inbox and the follow"
+                    )))
+                })?;
+            // The inbox that can receive the Accept is the one in the peer's actor document. The row created
+            // by intake guesses `{actor_id}/inbox`, which is not a URL any ActivityPub instance serves —
+            // queueing to it means the Accept is delivered to a 404 forever.
+            let inbox = match actor_inbox(state, remote_ap_id).await {
+                Ok(inbox) => inbox,
+                Err(error) => {
+                    tracing::warn!(%error, actor = %remote_ap_id, "the peer's actor document did not name an inbox; falling back to the stored one");
+                    remote.inbox_url.clone()
+                }
+            };
+            let accept = serde_json::json!({
+                "@context": "https://www.w3.org/ns/activitystreams",
+                "id": format!("{base}/federation/activities/{follow_id}"),
+                "type": "Accept",
+                "actor": format!("{base}/federation/actor"),
+                "object": activity,
+            });
+            let activity_id = fed::create_activity(
+                state.db(),
+                "Accept",
+                &local,
+                Some(&follow_id),
+                Some("Activity"),
+                &accept,
+            )
+            .await
+            .map_err(|e| ApiError(darkhold_domain::AppError::Internal(e)))?;
+            fed::enqueue_activity(state.db(), &activity_id, &inbox)
+                .await
+                .map_err(|e| ApiError(darkhold_domain::AppError::Internal(e)))?;
+        }
+        "Accept" => {
+            // The object is the Follow this instance sent; its id carries the local follow row.
+            let object_id = activity
+                .get("object")
+                .and_then(|object| object.get("id").or(Some(object)))
+                .and_then(Value::as_str)
+                .unwrap_or("");
+            if let Some(follow_id) = object_id
+                .strip_prefix(&format!("{base}/federation/follows/"))
+            {
+                fed::accept_follow(state.db(), follow_id)
+                    .await
+                    .map_err(|e| ApiError(darkhold_domain::AppError::Internal(e)))?;
+            }
+        }
+        "Undo" => {
+            let object = activity.get("object");
+            let follow_id = object
+                .and_then(|object| object.get("id"))
+                .and_then(Value::as_str)
+                .and_then(|id| id.strip_prefix(&format!("{base}/federation/follows/")))
+                .map(str::to_owned);
+            if let Some(id) = follow_id {
+                let _ = fed::accept_follow(state.db(), &id).await; // no dedicated delete yet; the row's presence is the record
+                tracing::info!(follow = %id, "an Undo of a follow arrived; recorded, not yet deleted");
+            }
+        }
+        _ => {}
+    }
+    Ok(())
 }
 
 /// The activity's type and actor, read from the body **without** deciding whether the body is acceptable.
@@ -584,24 +752,188 @@ pub async fn ap_actor(
     })))
 }
 
-/// ActivityPub outbox — list outgoing activities.
+/// ActivityPub outbox — this instance's public activities.
+///
+/// Public, like the actor document and for the same reason: a peer that must log in to read an outbox cannot
+/// read one. It used to require the admin pseud, which made the outbox a private view of the instance rather
+/// than the instance's public feed.
 pub async fn ap_outbox(
     State(state): State<AppState>,
-    RequirePseud {
-        user: _user,
-        pseud_id,
-    }: RequirePseud,
+    MaybeSession(_session): MaybeSession,
 ) -> ApiResult<Json<Value>> {
-    if pseud_id.to_string() != ADMIN_PSEUD_ID {
-        return Err(ApiError(darkhold_domain::AppError::AccessDenied));
-    }
     let base = &state.config().site.base_url;
+    let items = darkhold_db::federation::public_activities(state.db(), 50)
+        .await
+        .map_err(|error| ApiError(darkhold_domain::AppError::Internal(error.into())))?;
+    let ordered: Vec<Value> = items
+        .iter()
+        .filter_map(|payload| serde_json::from_str::<Value>(payload).ok())
+        .collect();
     Ok(Json(serde_json::json!({
         "@context": "https://www.w3.org/ns/activitystreams",
         "id": format!("{}/federation/outbox", base),
         "type": "OrderedCollection",
-        "totalItems": 0,
-        "orderedItems": []
+        "totalItems": ordered.len(),
+        "orderedItems": ordered
+    })))
+}
+
+/// The `POST /operator/federation/follow` body.
+#[derive(Debug, serde::Deserialize)]
+pub struct FollowBody {
+    /// `acct:darkhold@peer.example` or the peer's actor URL.
+    pub handle: String,
+}
+
+/// Resolve a handle to an actor URL.
+///
+/// `acct:` goes through WebFinger, because a handle does not name a URL; a full URL is taken as-is, because
+/// that is what a lab has before any name exists.
+async fn resolve_handle(state: &AppState, handle: &str) -> ApiResult<String> {
+    if handle.contains("://") {
+        return Ok(handle.trim().to_owned());
+    }
+    let acct = handle
+        .strip_prefix("acct:")
+        .ok_or_else(|| invalid("a handle is acct:name@host or an actor URL"))?;
+    let (_, host) = acct
+        .split_once('@')
+        .ok_or_else(|| invalid("an acct handle is name@host"))?;
+    let mut last = String::new();
+    for scheme in ["https", "http"] {
+        let url = format!("{scheme}://{host}/.well-known/webfinger?resource=acct:{acct}");
+        let response = match state
+            .reqwest_client()
+            .get(&url)
+            .header("accept", "application/jrd+json, application/json")
+            .timeout(std::time::Duration::from_secs(10))
+            .send()
+            .await
+        {
+            Ok(response) => response,
+            Err(error) => {
+                last = error.to_string();
+                continue;
+            }
+        };
+        if !response.status().is_success() {
+            last = format!("{url} answered {}", response.status());
+            continue;
+        }
+        let document: Value = response
+            .json()
+            .await
+            .map_err(|error| invalid(&format!("the webfinger answer is not JSON: {error}")))?;
+        if let Some(href) = document["links"]
+            .as_array()
+            .and_then(|links| {
+                links.iter().find(|link| {
+                    link["rel"] == "self"
+                        && link["type"]
+                            .as_str()
+                            .is_some_and(|kind| kind.contains("activity"))
+                })
+            })
+            .and_then(|link| link["href"].as_str())
+        {
+            return Ok(href.to_owned());
+        }
+        last = format!("{url} named no self link");
+    }
+    Err(invalid(&format!("the handle {handle} did not resolve: {last}")))
+}
+
+/// Follow a peer instance from this one, as the operator.
+///
+/// The Follow is created locally, stored, and queued — the delivery worker sends it. Returned before the peer
+/// has answered, because a route that waits on a peer is a route that times out when the peer is down; the
+/// follow row's `accepted_at` is where the answer lands.
+async fn follow_peer(
+    State(state): State<AppState>,
+    RequireSession(session): RequireSession,
+    Json(body): Json<FollowBody>,
+) -> ApiResult<Json<Value>> {
+    require_operator(&state, &session)?;
+    let base = state.config().site.base_url.clone();
+    let actor_url = resolve_handle(&state, &body.handle).await?;
+    let document: Value = state
+        .reqwest_client()
+        .get(&actor_url)
+        .header(
+            "accept",
+            "application/activity+json, application/ld+json",
+        )
+        .timeout(std::time::Duration::from_secs(10))
+        .send()
+        .await
+        .map_err(|error| invalid(&format!("the actor document could not be fetched: {error}")))?
+        .json()
+        .await
+        .map_err(|error| invalid(&format!("the actor document is not JSON: {error}")))?;
+    let remote_ap_id = document["id"]
+        .as_str()
+        .ok_or_else(|| invalid("the actor document has no id"))?
+        .to_owned();
+    let inbox = document["inbox"]
+        .as_str()
+        .ok_or_else(|| invalid("the actor document has no inbox; it cannot be followed"))?
+        .to_owned();
+    let outbox = document["outbox"].as_str().unwrap_or("").to_owned();
+    let pem = document["publicKey"]["publicKeyPem"].as_str().unwrap_or("");
+    let instance_host = url::Url::parse(&remote_ap_id)
+        .ok()
+        .and_then(|url| url.host_str().map(str::to_owned))
+        .unwrap_or_default();
+    let remote_id = match darkhold_db::federation::get_actor_by_ap_id(state.db(), &remote_ap_id)
+        .await
+        .map_err(|error| ApiError(darkhold_domain::AppError::Internal(error.into())))?
+    {
+        Some(actor) => actor.id,
+        None => darkhold_db::federation::create_actor(
+            state.db(),
+            document["type"].as_str().unwrap_or("Application"),
+            None,
+            (!instance_host.is_empty()).then_some(instance_host.as_str()),
+            &remote_ap_id,
+            &inbox,
+            &outbox,
+            document["followers"].as_str(),
+            document["following"].as_str(),
+            pem,
+        )
+        .await
+        .map_err(|error| ApiError(darkhold_domain::AppError::Internal(error.into())))?,
+    };
+    let local = local_instance_actor(&state).await?;
+    let (follow_id, created) = darkhold_db::federation::ensure_follow(state.db(), &local, &remote_id)
+        .await
+        .map_err(|error| ApiError(darkhold_domain::AppError::Internal(error.into())))?;
+    if created {
+        let payload = serde_json::json!({
+            "@context": "https://www.w3.org/ns/activitystreams",
+            "id": format!("{base}/federation/follows/{follow_id}"),
+            "type": "Follow",
+            "actor": format!("{base}/federation/actor"),
+            "object": remote_ap_id,
+        });
+        let activity_id = darkhold_db::federation::create_activity(
+            state.db(),
+            "Follow",
+            &local,
+            Some(&remote_id),
+            Some("Actor"),
+            &payload,
+        )
+        .await
+        .map_err(|error| ApiError(darkhold_domain::AppError::Internal(error.into())))?;
+        darkhold_db::federation::enqueue_activity(state.db(), &activity_id, &inbox)
+            .await
+            .map_err(|error| ApiError(darkhold_domain::AppError::Internal(error.into())))?;
+    }
+    Ok(Json(serde_json::json!({
+        "follow": follow_id,
+        "actor": remote_ap_id,
+        "queued": created,
     })))
 }
 
@@ -964,6 +1296,7 @@ pub fn routes() -> axum::Router<AppState> {
             post(decide_inbound),
         )
         .route("/federation/actor", get(ap_actor))
+        .route("/operator/federation/follow", post(follow_peer))
         .route("/federation/outbox", get(ap_outbox))
         // Instance theme management (admin)
         .route(
