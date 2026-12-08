@@ -31,7 +31,7 @@ use std::time::Duration;
 
 use anyhow::{Context, Result};
 use darkhold_db::storage::BlobStore;
-use darkhold_db::{jobs, outbox};
+use darkhold_db::{jobs, outbox, imports};
 use darkhold_domain::jobs::{JobKind, JobState, RetryPolicy};
 use darkhold_domain::JobId;
 use time::OffsetDateTime;
@@ -344,6 +344,23 @@ impl Worker {
                 purged,
                 "terminal jobs past their retention window were deleted"
             );
+        }
+
+        // The same sweep, for the imports those queue rows carried.
+        //
+        // `import_jobs.job_id` cascades from `jobs`, so the purge above already
+        // takes an import with its queue row — but only once that row is
+        // terminal. An import that is superseded by a newer one is left behind
+        // with its whole unit list, which is how `import_units` reached 27.9M
+        // rows of which 99.6% belonged to replaced imports. Pruned here, on the
+        // same retention window, so the two cannot drift apart.
+        match imports::prune_superseded_import_units(state.db(), now - retention, 1).await {
+            Ok(pruned) if pruned > 0 => tracing::info!(
+                pruned,
+                "superseded imports past their retention window were deleted"
+            ),
+            Ok(_) => {}
+            Err(error) => tracing::warn!(%error, "pruning superseded imports failed"),
         }
 
         // M67-03: the syndication pass, enqueued from the sweep rather than from a timer of its own.
