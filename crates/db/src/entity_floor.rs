@@ -132,16 +132,18 @@ pub async fn recount(db: &Database, floors: &EntityFloors) -> Result<RecountRepo
         // The alias is the **column's** name, and the count is cast on the
         // PostgreSQL arm: `COUNT` is an INT8 there and an INT4 in SQLite, and
         // the estate's dialect gate reads a column by the name it is given.
-        "SELECT e.id, e.kind, CAST(COUNT(wt.work_id) AS INTEGER) AS node_count
+        "SELECT e.id, e.kind, CAST(COUNT(wt.work_id) AS INTEGER) AS node_count,
+                e.node_count AS stored_count, e.node_state AS stored_state
            FROM canonical_entities e
            LEFT JOIN work_tags wt ON wt.node_id = e.id
-          GROUP BY e.id, e.kind",
-        "SELECT e.id::text, e.kind, CAST(COUNT(wt.work_id) AS BIGINT) AS node_count
+          GROUP BY e.id, e.kind, e.node_count, e.node_state",
+        "SELECT e.id::text, e.kind, CAST(COUNT(wt.work_id) AS BIGINT) AS node_count,
+                e.node_count::bigint AS stored_count, e.node_state AS stored_state
            FROM canonical_entities e
            LEFT JOIN work_tags wt ON wt.node_id = e.id
-          GROUP BY e.id, e.kind",
+          GROUP BY e.id, e.kind, e.node_count, e.node_state",
     );
-    let counts: Vec<(String, String, i64)> = match db.backend() {
+    let counts: Vec<(String, String, i64, i64, String)> = match db.backend() {
         Backend::Sqlite => {
             sqlx::query_as(&count_sql)
                 .fetch_all(db.sqlite_pool().expect("sqlite handle"))
@@ -160,7 +162,7 @@ pub async fn recount(db: &Database, floors: &EntityFloors) -> Result<RecountRepo
     );
 
     let mut report = RecountReport::default();
-    for (id, kind, work_count) in counts {
+    for (id, kind, work_count, stored_count, stored_state) in counts {
         let state = if work_count >= floors.for_kind(&kind) {
             NodeState::Browsable
         } else {
@@ -170,6 +172,15 @@ pub async fn recount(db: &Database, floors: &EntityFloors) -> Result<RecountRepo
         match state {
             NodeState::Browsable => report.browsable += 1,
             NodeState::AssertionOnly => report.assertion_only += 1,
+        }
+        // Skip the write when the row already says this. Without the check the
+        // pass issued one UPDATE per entity unconditionally -- 82,061 of them,
+        // every cycle -- which rewrote every row version, left the table at
+        // 804 MB for 82,061 rows, and held the WAL long enough that orbital's
+        // page load measured 43-49 s. Idempotent should mean "does no work",
+        // not "produces the same result after doing all of it".
+        if stored_count == work_count && stored_state == state.as_str() {
+            continue;
         }
         let affected = match db.backend() {
             Backend::Sqlite => sqlx::query(&set_sql)

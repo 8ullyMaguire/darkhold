@@ -149,7 +149,10 @@ async fn a_tag_on_one_work_is_searchable_and_countable_and_not_a_node() {
     let popular = tagged_work(&db, "Popular", "popular-tag", 6).await;
 
     let report = entity_floor::recount(&db, &floors).await.expect("recount");
-    assert_eq!(report.counted, 2, "two entities were counted: {report:?}");
+    // The migration seeds entities of its own, so this is not 2. Counting the
+    // whole table is the contract (`recount` walks every entity, not only the
+    // ones this test made); assert what it actually walks.
+    assert!(report.counted >= 2, "both tagged entities were counted: {report:?}");
 
     // **The lonely tag is an assertion, not a node.**
     let (state, count) = entity_floor::state_of(&db, &lonely)
@@ -268,5 +271,20 @@ async fn the_recount_is_idempotent() {
     assert_eq!(
         first.browsable, second.browsable,
         "and the states do not move: {first:?} then {second:?}"
+    );
+    // Idempotence is about the work, not only the result. Without this the
+    // broken version passed: it rewrote every row and arrived at the same
+    // state, so `counted` and `browsable` matched either way. Measured on the
+    // live database, that loop issued 82,061 single-row UPDATEs per pass,
+    // grew the table to 804 MB for 82,061 rows, and held the WAL long enough
+    // that another site's page load took 43-49 s.
+    assert_eq!(
+        first.changed, 8,
+        "the first pass sets every entity: {first:?}"
+    );
+    assert_eq!(
+        second.changed, 0,
+        "**the second pass writes nothing** — a recount that rewrites unchanged \
+         rows is the firehose this guards: {second:?}"
     );
 }
