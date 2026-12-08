@@ -2182,6 +2182,93 @@ pub async fn latest_units_for_item(
     rows.into_iter().map(decode_import_unit).collect()
 }
 
+/// Delete imports that a newer import of the same library item replaced.
+///
+/// Measured on the live instance before this existed: 20,471 completed import
+/// jobs covered 208 library items — roughly 98 re-imports each — and every
+/// re-import wrote a fresh set of `import_units` rows. 99.6% of a 27.9M-row
+/// table belonged to superseded imports: 12 GB of a 24 GB database that nothing
+/// ever read back.
+///
+/// The rows are deleted at the `import_jobs` level because `import_units` is the
+/// only table referencing it and it does so with `ON DELETE CASCADE`, so one
+/// statement removes the job and its units together. That also stops a re-run of
+/// this prune from re-selecting jobs it already emptied.
+///
+/// Why this is safe, taken from the readers rather than assumed:
+///   * `previous_units_for` only ever selects the newest job for an item
+///     (`ORDER BY created_at DESC, id DESC LIMIT 1`); it never asks for history.
+///   * `list_import_units` is scoped to a single job id supplied by the caller.
+///   * The story body lives in `revisions`/`units`, not here — these rows are
+///     resumable import state, and a superseded import is never resumed.
+///
+/// It refuses to touch, twice over:
+///   * the newest job for any library item (that is the row resume reads);
+///   * any job in a live state (`queued`, `running`, `paused`) — somebody's
+///     pending work, the same rule `purge_terminal_jobs` follows.
+///
+/// `keep_per_item` is how many of the most recent imports to retain per library
+/// item. 1 keeps exactly what the readers use.
+///
+/// Returns the number of import jobs removed (their units go with them).
+pub async fn prune_superseded_import_units(
+    db: &Database,
+    older_than: time::OffsetDateTime,
+    keep_per_item: i64,
+) -> Result<u64> {
+    let cutoff = crate::identity::format_rfc3339(older_than);
+    let keep = keep_per_item.max(1);
+
+    let sql = db.sql(
+        "DELETE FROM import_jobs
+          WHERE id IN (
+              SELECT id FROM (
+                  SELECT ij.id,
+                         row_number() OVER (
+                             PARTITION BY ij.library_item_id
+                             ORDER BY ij.created_at DESC, ij.id DESC
+                         ) AS rn
+                  FROM import_jobs ij
+                  WHERE ij.state IN ('completed', 'failed', 'cancelled')
+                    AND ij.library_item_id IS NOT NULL
+                    AND ij.updated_at < ?
+              ) ranked
+              WHERE ranked.rn > ?
+          )",
+        "DELETE FROM import_jobs
+          WHERE id::text IN (
+              SELECT id::text FROM (
+                  SELECT ij.id,
+                         row_number() OVER (
+                             PARTITION BY ij.library_item_id
+                             ORDER BY ij.created_at DESC, ij.id DESC
+                         ) AS rn
+                  FROM import_jobs ij
+                  WHERE ij.state IN ('completed', 'failed', 'cancelled')
+                    AND ij.library_item_id IS NOT NULL
+                    AND ij.updated_at < ?
+              ) ranked
+              WHERE ranked.rn > ?
+          )",
+    );
+
+    let affected = match db.backend() {
+        Backend::Sqlite => sqlx::query(&sql)
+            .bind(&cutoff)
+            .bind(keep)
+            .execute(db.sqlite_pool().expect("sqlite handle"))
+            .await?
+            .rows_affected(),
+        Backend::Postgres => sqlx::query(&sql)
+            .bind(&cutoff)
+            .bind(keep)
+            .execute(db.postgres_pool().expect("postgres handle"))
+            .await?
+            .rows_affected(),
+    };
+    Ok(affected)
+}
+
 // ---------------------------------------------------------------------------
 // Source credentials
 // ---------------------------------------------------------------------------

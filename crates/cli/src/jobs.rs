@@ -13,7 +13,7 @@ use std::time::Duration as StdDuration;
 
 use anyhow::{anyhow, Context, Result};
 use clap::{Args, Subcommand};
-use darkhold_db::{finder, jobs, Database, DatabaseConfig};
+use darkhold_db::{finder, imports, jobs, Database, DatabaseConfig};
 use polaris_jobs::{Backoff, Job, JobStore, Lease, MaxAttempts, Outcome, PgStore};
 use serde_json::json;
 use time::{Duration, OffsetDateTime};
@@ -21,7 +21,7 @@ use time::{Duration, OffsetDateTime};
 /// The member-owned kind registry. Both names have real callers in this tree:
 /// `finder::sweep_expired` and `jobs::purge_terminal_jobs` are run today by the in-process worker
 /// (`crates/app/src/worker.rs`), which loses its schedule on restart. No kind here invents work.
-pub const KINDS: [&str; 2] = ["expire_bounties", "purge_terminal_jobs"];
+pub const KINDS: [&str; 3] = ["expire_bounties", "purge_terminal_jobs", "prune_import_units"];
 
 /// Unknown kinds are refused before a row exists.
 pub fn is_known(kind: &str) -> bool {
@@ -104,6 +104,16 @@ async fn handle(db: &Database, kind: &str, retention_days: i64) -> Result<String
                 .await
                 .map_err(|e| e.to_string())?;
             Ok(format!("{purged}"))
+        }
+        "prune_import_units" => {
+            // Superseded re-imports; keeps the newest per library item plus any
+            // live job. See the note on the db function for why this is safe.
+            let cutoff = OffsetDateTime::now_utc()
+                - Duration::seconds(retention_days.saturating_mul(24 * 60 * 60));
+            let pruned = imports::prune_superseded_import_units(db, cutoff, 1)
+                .await
+                .map_err(|e| e.to_string())?;
+            Ok(format!("{pruned}"))
         }
         other => Err(format!("unknown job kind: {other}")),
     }
