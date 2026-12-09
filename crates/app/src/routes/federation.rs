@@ -732,12 +732,18 @@ fn peer_host_of(actor_id: &str) -> String {
 // ---------------------------------------------------------------------------
 
 /// Get local actor profile.
+///
+/// The body is ActivityStreams, so the Content-Type is `application/activity+json` and not the
+/// `application/json` an axum `Json` produces. Peers dereference this document to discover the inbox and
+/// the signing key; a strict one (Mastodon among them) checks the type before it parses, and answers
+/// `application/json` with "not an actor". The value is unchanged — only how it is labelled.
 pub async fn ap_actor(
     State(state): State<AppState>,
     MaybeSession(_session): MaybeSession,
-) -> ApiResult<Json<Value>> {
+) -> ApiResult<axum::response::Response> {
+    use axum::response::IntoResponse;
     let base = &state.config().site.base_url;
-    Ok(Json(serde_json::json!({
+    let document = serde_json::json!({
         "@context": "https://www.w3.org/ns/activitystreams",
         "id": format!("{}/federation/actor", base),
         "type": "Application",
@@ -749,7 +755,15 @@ pub async fn ap_actor(
             "owner": format!("{}/federation/actor", base),
             "publicKeyPem": crate::keys::load_public_key_pem()
         }
-    })))
+    });
+    Ok((
+        [(
+            axum::http::header::CONTENT_TYPE,
+            "application/activity+json",
+        )],
+        serde_json::to_string(&document).map_err(|e| ApiError(darkhold_domain::AppError::Internal(e.into())))?,
+    )
+        .into_response())
 }
 
 /// ActivityPub outbox — this instance's public activities.
