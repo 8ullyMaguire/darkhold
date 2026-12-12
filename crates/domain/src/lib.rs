@@ -3,6 +3,7 @@
 pub mod actor;
 pub mod affinity;
 pub mod ai;
+pub mod ai_entities;
 pub mod analytics;
 pub mod anchor;
 pub mod api_scopes;
