@@ -69,6 +69,70 @@
       "note": "Russian; download path disallowed, work pages allowed."
     },
     {
+      "id": "fictionpress",
+      "name": "FictionPress",
+      "host": "fictionpress.com",
+      "family": "ffnet",
+      "adapter": "fictionpress",
+      "bodies": "metadata_only",
+      "robots": {
+        "verdict": "content-signal header published; no disallow on /s/<id> work pages",
+        "checked": "2026-12-12"
+      },
+      "discovery": {
+        "kind": "none"
+      },
+      "note": "Shares the FanFiction.net adapter family but a separate host and key. Metadata-only until a live body probe is recorded."
+    },
+    {
+      "id": "chyoa",
+      "name": "CHYOA",
+      "host": "chyoa.com",
+      "family": "chyoa",
+      "adapter": "chyoa",
+      "bodies": "allowed",
+      "robots": {
+        "verdict": "User-agent: * / Disallow: (empty)",
+        "checked": "2026-12-12"
+      },
+      "discovery": {
+        "kind": "none"
+      },
+      "note": "Interactive branching-fiction host. The adapter exists; discovery has no listing shape yet."
+    },
+    {
+      "id": "syosetu",
+      "name": "Syosetu",
+      "host": "ncode.syosetu.com",
+      "family": "syosetu",
+      "adapter": "syosetu",
+      "bodies": "allowed",
+      "robots": {
+        "verdict": "*: Crawl-delay 1; novel pages allowed",
+        "checked": "2026-12-12"
+      },
+      "discovery": {
+        "kind": "none"
+      },
+      "note": "Japanese web-novel host. The adult sibling `novel18.syosetu.com` is deliberately not claimed by the adapter."
+    },
+    {
+      "id": "wattpad",
+      "name": "Wattpad",
+      "host": "wattpad.com",
+      "family": "wattpad",
+      "adapter": "wattpad",
+      "bodies": "allowed",
+      "robots": {
+        "verdict": "*: personal/library/inbox paths disallowed; story pages allowed",
+        "checked": "2026-12-12"
+      },
+      "discovery": {
+        "kind": "none"
+      },
+      "note": "Adapter reads the public story API and story pages; discovery has no listing shape yet."
+    },
+    {
       "id": "fanfictionlol",
       "name": "fanfiction.lol",
       "host": "fanfiction.lol",
