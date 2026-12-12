@@ -204,12 +204,30 @@ The body path worked; the work did not exist. That is why `667ac702` adds
 materialisation. `spacebattles.health` became `healthy` at
 `2026-12-12T18:51:25Z`, proving the health write is live.
 
-### Attempt 3 — pending the materialising binary
+### Attempt 3 — 2026-12-12 22:15 CET, materialised
 
-The next run uses a fresh `sb` row (the completed rows above own their
-`body:{item}` idempotency keys). Success now means a non-null
-`library_items.work_id`, a `works` row, at least one `units` row, and at least
-one `revisions` row for the body. A draft is not accepted as the proof unless
-publication refused and the report says why.
+The lean debug build (`m75-run`, `aa05e889.dirty`) ran the new worker against
+PostgreSQL after migration `0222` was applied. A fresh `sb` row completed:
+
+```
+library_item=ff8c2423-f093-4e89-ab40-865290ba4fc6
+source_url=https://forums.spacebattles.com/threads/866320/
+work_id=b70d8059-f8cf-4756-8922-667e95e9be60
+title=Carrot Juice, Earl Grey, Hot (Looney Tunes/Star Trek) (1991 FanFiction)
+visibility=public
+units=5
+revisions=5
+linked_import_units=5
+```
+
+Every chapter has text (`word_count` 727/457/793/890/1445; `plain_text`
+4,355/2,738/4,686/5,398/8,375 characters). This is the first import in this
+milestone that reached a body-selected `works` row.
+
+The release binary at `~/.cargo-target/darkhold/release/darkhold` was replaced
+with the lean debug build only to drain the queue with the materialiser; the
+previous release binary is kept as `darkhold.release-bc2baf15` and must be
+replaced by a fresh release build before the milestone is called shipped.
+
 
 
