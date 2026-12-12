@@ -427,3 +427,80 @@ async fn charged_reports_the_providers_own_token_count() {
         "a token count is not a quote: {charged:?}"
     );
 }
+
+// ── entity extraction ────────────────────────────────────────────────────────
+
+fn extraction_request() -> AiRequest {
+    AiRequest {
+        task: AiTask::MetadataSuggestions,
+        input: "Harry met Ginny at the Burrow.".to_string(),
+        instruction: "Return the entity bundle.".to_string(),
+        dimensions: Vec::new(),
+    }
+}
+
+fn entity_reply(bundle: Value) -> Value {
+    json!({
+        "choices": [{"message": {"content": serde_json::to_string(&bundle).expect("json")}}],
+        "usage": {"total_tokens": 17},
+    })
+}
+
+#[tokio::test]
+async fn a_well_formed_entity_reply_is_parsed_and_validated() {
+    let (stub, provider) = start_with_consent().await;
+    stub.set_body(entity_reply(json!({
+        "tags": [{"name": "Time Travel", "role": "primary", "confidence": 0.8}],
+        "characters": [{"name": "Harry", "prominence": "protagonist", "is_pov": true, "confidence": 0.9}],
+        "relationships": [{"a": "Harry", "b": "Ginny", "rel_type": "romantic", "prominence": "secondary", "confidence": 0.7}]
+    })));
+    let bundle = provider
+        .extract(&extraction_request())
+        .await
+        .expect("bundle");
+    assert_eq!(bundle.tags.len(), 1);
+    assert_eq!(bundle.characters.len(), 1);
+    assert_eq!(bundle.relationships.len(), 1);
+}
+
+#[tokio::test]
+async fn a_malformed_entity_reply_is_an_abstention() {
+    let (stub, provider) = start_with_consent().await;
+    stub.set_body(json!({
+        "choices": [{"message": {"content": "Harry is probably the main character."}}],
+        "usage": {"total_tokens": 9},
+    }));
+    let error = provider
+        .extract(&extraction_request())
+        .await
+        .expect_err("prose is not a bundle");
+    assert!(matches!(error, AiAbstain::InvalidOutput(_)), "{error:?}");
+}
+
+#[tokio::test]
+async fn an_entity_bundle_outside_the_vocabulary_is_an_abstention() {
+    let (stub, provider) = start_with_consent().await;
+    stub.set_body(entity_reply(json!({
+        "characters": [{"name": "Harry", "prominence": "main", "is_pov": true, "confidence": 0.9}]
+    })));
+    let error = provider
+        .extract(&extraction_request())
+        .await
+        .expect_err("main is not a character tier");
+    assert!(matches!(error, AiAbstain::InvalidOutput(_)), "{error:?}");
+}
+
+#[tokio::test]
+async fn extraction_requires_private_text_consent() {
+    let (stub, provider) = start_with_consent_flag(false).await;
+    stub.set_body(entity_reply(json!({"characters": []})));
+    let error = provider
+        .extract(&extraction_request())
+        .await
+        .expect_err("no consent, no call");
+    assert_eq!(error, AiAbstain::NoConsent);
+    assert!(
+        stub.seen().is_none(),
+        "the adapter must not send the request"
+    );
+}

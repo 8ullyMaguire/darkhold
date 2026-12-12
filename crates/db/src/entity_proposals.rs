@@ -484,6 +484,51 @@ async fn ensure_node(db: &Database, kind: &str, canonical: &str) -> Result<Strin
     }
 }
 
+/// A tag suggestion as a reviewer needs to see it.
+#[derive(Debug, Clone, PartialEq, FromRow)]
+pub struct SuggestedTag {
+    /// The tag node.
+    pub node_id: String,
+    /// The human-readable name.
+    pub name: String,
+    /// primary, secondary or background.
+    pub role: String,
+    /// Endorsement weight.
+    pub prominence: i64,
+    /// The model's confidence.
+    pub confidence: f64,
+    /// When the suggestion was written.
+    pub added_at: String,
+}
+
+/// List suggested, inferred tags for a work.
+///
+/// This is a read for review. An applied tag from any source is not returned:
+/// a reviewer's queue is only the things nobody has decided yet.
+pub async fn list_suggested_tags(db: &Database, work_id: &str) -> Result<Vec<SuggestedTag>> {
+    let sql = db.sql(
+        "SELECT wt.node_id, ce.canonical AS name, wt.role, wt.prominence, wt.confidence, wt.added_at \
+         FROM work_tags wt JOIN canonical_entities ce ON ce.id = wt.node_id \
+         WHERE wt.work_id = ? AND wt.status = 'suggested' AND wt.source = 'inferred' \
+         ORDER BY wt.prominence DESC, ce.canonical",
+        "SELECT wt.node_id, ce.canonical AS name, wt.role, wt.prominence::bigint AS prominence, \
+                wt.confidence, wt.added_at \
+         FROM work_tags wt JOIN canonical_entities ce ON ce.id = wt.node_id \
+         WHERE wt.work_id = ?::uuid AND wt.status = 'suggested' AND wt.source = 'inferred' \
+         ORDER BY wt.prominence DESC, ce.canonical",
+    );
+    match db.backend() {
+        Backend::Sqlite => Ok(sqlx::query_as::<_, SuggestedTag>(&sql)
+            .bind(work_id)
+            .fetch_all(db.sqlite_pool().expect("sqlite"))
+            .await?),
+        Backend::Postgres => Ok(sqlx::query_as::<_, SuggestedTag>(&sql)
+            .bind(work_id)
+            .fetch_all(db.postgres_pool().expect("postgres"))
+            .await?),
+    }
+}
+
 /// Insert a suggested tag, preserving any real author/curator assertion.
 pub async fn suggest_tag(
     db: &Database,

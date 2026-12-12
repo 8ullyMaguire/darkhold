@@ -1314,6 +1314,7 @@ pub fn build_router(state: AppState) -> Router {
         // A work's cast is part of the work, not an extension: the store has had characters and relationships since 0127
         // and no door could read them (M70-13).
         .merge(routes::characters::router())
+        .merge(routes::suggestions::router())
         .merge(routes::leakage::router())
         .merge(routes::coordinates::router())
         // M70-13: repairing a work card's counters. Incremental bumps drift; this is the operator's recompute.

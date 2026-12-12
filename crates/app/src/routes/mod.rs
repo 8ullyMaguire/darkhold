@@ -138,6 +138,7 @@ pub mod story_engagement_overlap;
 pub mod story_lists_containing;
 pub mod subscriptions;
 pub mod succession;
+pub mod suggestions;
 pub mod syndicated_catalogue;
 pub mod tag_cross_fandom;
 // M45-25 (§58): keystone authors, droughts, and the routing record.

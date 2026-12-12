@@ -38,22 +38,26 @@ fn main() {
     println!("cargo:rerun-if-changed={}", git_dir.join("HEAD").display());
     println!("cargo:rerun-if-changed={}", git_dir.join("refs").display());
 
-    let git_revision = Command::new("git")
-        .args(["rev-parse", "--short", "HEAD"])
-        .current_dir(&manifest_dir)
-        .output()
+    let git_revision = std::env::var("DARKHOLD_BUILD_REVISION")
         .ok()
-        .filter(|out| out.status.success())
-        .map(|out| String::from_utf8_lossy(&out.stdout).trim().to_owned())
+        .or_else(|| {
+            Command::new("git")
+                .args(["rev-parse", "--short", "HEAD"])
+                .current_dir(&manifest_dir)
+                .output()
+                .ok()
+                .filter(|out| out.status.success())
+                .map(|out| String::from_utf8_lossy(&out.stdout).trim().to_owned())
+        })
         .unwrap_or_else(|| "unknown".to_owned());
 
-    let dirty = Command::new("git")
-        .args(["status", "--porcelain"])
-        .current_dir(&manifest_dir)
-        .output()
-        .ok()
-        .filter(|out| out.status.success())
-        .map(|out| !out.stdout.is_empty())
+    // **Do not run `git status` here.** This workspace lives on an NFS mount
+    // and `git status --porcelain` walks the whole tree; under memory pressure
+    // it has stalled inside `folio_wait_bit_common` for tens of minutes and
+    // taken every app build with it. The revision is enough for an incident;
+    // a caller that really needs the dirty bit can set it explicitly.
+    let dirty = std::env::var("DARKHOLD_BUILD_DIRTY")
+        .map(|value| value == "1" || value.eq_ignore_ascii_case("true"))
         .unwrap_or(false);
 
     println!("cargo:rustc-env=DARKHOLD_GIT_REVISION={git_revision}");

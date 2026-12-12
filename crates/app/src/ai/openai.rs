@@ -30,6 +30,7 @@
 use darkhold_domain::ai::{
     AiAbstain, AiOutcome, AiProvider, AiRequest, AiTask, CostQuote, PreReadVerdict,
 };
+use darkhold_domain::ai_entities::EntityBundle;
 use serde::Deserialize;
 
 use crate::ai::http::AiHttp;
@@ -171,17 +172,62 @@ impl OpenAiCompatible {
         Ok(out)
     }
 
+    /// The extraction prompt. Unlike [`Self::prompt`], this asks for one object
+    /// with the three entity arrays and does not mention dimensions: the model
+    /// is reading a chunk of fiction, not scoring it.
+    fn extraction_prompt(request: &AiRequest) -> String {
+        format!(
+            "You are extracting structured facts from one chunk of a work of fiction.\n\
+             Instruction: {}\n\n\
+             Text:\n{}",
+            request.instruction, request.input
+        )
+    }
+
+    /// Strip an optional Markdown fence around a JSON body.
+    fn json_body(content: &str) -> &str {
+        let trimmed = content.trim();
+        trimmed
+            .strip_prefix("```json")
+            .or_else(|| trimmed.strip_prefix("```"))
+            .map(|rest| rest.trim_end_matches('`').trim())
+            .unwrap_or(trimmed)
+    }
+
+    /// Parse and validate one entity bundle.
+    ///
+    /// The domain validator is the authority on tier names, relations and
+    /// duplicate claims; this only refuses a reply that is not JSON at all.
+    fn entity_bundle(content: &str) -> AiOutcome<EntityBundle> {
+        let bundle: EntityBundle = serde_json::from_str(Self::json_body(content)).map_err(|e| {
+            AiAbstain::InvalidOutput(format!("response was not an entity bundle: {e}"))
+        })?;
+        bundle
+            .validate()
+            .map_err(|e| AiAbstain::InvalidOutput(format!("{e}")))?;
+        Ok(bundle)
+    }
+
     async fn chat(&self, request: &AiRequest) -> AiOutcome<ChatResponse> {
+        self.chat_with(request, Self::prompt(request), 800).await
+    }
+
+    async fn chat_with(
+        &self,
+        _request: &AiRequest,
+        prompt: String,
+        max_tokens: u32,
+    ) -> AiOutcome<ChatResponse> {
         let body = serde_json::json!({
             "model": self.model,
             "messages": [
                 { "role": "system", "content": "Reply with JSON only." },
-                { "role": "user", "content": Self::prompt(request) },
+                { "role": "user", "content": prompt },
             ],
             // A score per dimension. A hard cap is not optional: an unbounded completion
             // is an unbounded bill, and §22.11's guardrail is the caller's, so the
             // adapter has to be the one that bounds it.
-            "max_tokens": 800,
+            "max_tokens": max_tokens,
             "temperature": 0,
         });
         self.http.post_json("/v1/chat/completions", &body).await
@@ -237,6 +283,30 @@ impl AiProvider for OpenAiCompatible {
                     AiAbstain::InvalidOutput("no message content in the reply".to_string())
                 })?;
             Self::verdicts(&content)
+        })
+    }
+
+    fn extract<'a>(
+        &'a self,
+        request: &'a AiRequest,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = AiOutcome<EntityBundle>> + Send + 'a>>
+    {
+        Box::pin(async move {
+            if request.task.touches_private_text() && !self.http.private_text_allowed {
+                return Err(AiAbstain::NoConsent);
+            }
+            let response = self
+                .chat_with(request, Self::extraction_prompt(request), 1_600)
+                .await?;
+            let content = response
+                .choices
+                .and_then(|mut c| c.pop())
+                .and_then(|c| c.message)
+                .and_then(|m| m.content)
+                .ok_or_else(|| {
+                    AiAbstain::InvalidOutput("no message content in the reply".to_string())
+                })?;
+            Self::entity_bundle(&content)
         })
     }
 
