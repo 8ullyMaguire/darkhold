@@ -68,6 +68,7 @@ impl AiTask {
                 | AiTask::PromptAssistance
                 | AiTask::CommentClassification
                 | AiTask::PreReadScoring
+                | AiTask::MetadataSuggestions
         )
     }
 
