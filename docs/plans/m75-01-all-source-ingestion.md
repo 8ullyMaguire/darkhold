@@ -187,3 +187,29 @@ evidence; the next attempt uses the next `sb` item because the failed import own
 `body:{item}` idempotency key. A retry-of-failed card is needed so a transient failure does
 not permanently consume a library row.
 
+### Attempt 2 — 2026-12-12 18:51 CET, succeeded at the body, failed at the work
+
+Binary `0.1.0+bc2baf15`. `backlog --limit 5` queued the next `sb` rows. Item
+`ffc3e4ee-78ca-46cb-a25b-357d8570bea3` (`threads/836658/`) completed as import
+`8e3d33a2-93a2-47a4-a3b5-18ee6ac5f6e1`:
+
+```
+stored_units=2
+state=completed
+library_item=ffc3e4ee-78ca-46cb-a25b-357d8570bea3
+work_id=NULL
+```
+
+The body path worked; the work did not exist. That is why `667ac702` adds
+materialisation. `spacebattles.health` became `healthy` at
+`2026-12-12T18:51:25Z`, proving the health write is live.
+
+### Attempt 3 — pending the materialising binary
+
+The next run uses a fresh `sb` row (the completed rows above own their
+`body:{item}` idempotency keys). Success now means a non-null
+`library_items.work_id`, a `works` row, at least one `units` row, and at least
+one `revisions` row for the body. A draft is not accepted as the proof unless
+publication refused and the report says why.
+
+
