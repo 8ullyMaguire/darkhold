@@ -151,7 +151,7 @@ async fn relationship_shape_and_duplicate_claim_are_enforced() {
     .await
     .expect("a relationship proposal");
 
-    let duplicate = insert_relationship(&db, &work, "harry", "ginny").await;
+    let duplicate = insert_relationship(&db, &work, "Harry", "Ginny").await;
     assert!(
         duplicate.is_err(),
         "the claim index must reject a duplicate"
