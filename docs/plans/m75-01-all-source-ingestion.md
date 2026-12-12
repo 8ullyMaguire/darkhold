@@ -138,3 +138,26 @@ first, then docs, so no document cites a hash before it exists.
 | health decision | `cargo test -p darkhold-app source_sync` | pass |
 | live import | SQL before/after on one `library_items.id` | `work_id` non-null, `units` > 0 |
 | source summary | `select payload/checkpoint from jobs where kind='source_sync' order by created_at desc limit 1` | non-empty summary |
+
+## Live attempts
+
+### Attempt 1 — 2026-12-12 18:05 CET, failed at the second lookup
+
+Binary `0.1.0+0f193bbf.dirty` queued item `fff88a66-b32a-4d5c-9eee-5fd8e18e16c3`
+(`https://forums.spacebattles.com/threads/755302/`) as import
+`df3a7ce7-5428-4af3-8fe7-1fe8a5d9cc2f` / job `cdd71d9d-ca8d-4f55-b719-70d9fb247412`.
+
+```
+backlog queued=1 ... applied=true
+import_state=failed
+job cdd71d9d failed progress=50 last_error=no adapter for source "sb":
+  unsupported source: this build has no adapter for sb
+```
+
+The first `registry.by_key` in `run()` was aliased, but `store_units()` had a second raw
+lookup of `row.source_key`. Fix `9b469031` routes that lookup, the credential key, and the
+library health/display lookups through `adapter_key_for`. The failed row is left in place as
+evidence; the next attempt uses the next `sb` item because the failed import owns the
+`body:{item}` idempotency key. A retry-of-failed card is needed so a transient failure does
+not permanently consume a library row.
+
