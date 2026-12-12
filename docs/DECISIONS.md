@@ -5,6 +5,17 @@
 
 These decisions are made under the owner's instruction to unblock every row possible with best judgement. Credentials are stored out-of-tree and never appear here or in any repository.
 
+## Import and tagging scope — 2026-12-12
+
+The owner answered the open scope questions after the live audit in `docs/plans/roadmap-remaining.md` (58,042 works but zero new works/units in seven days; 83,580 `sb`/`sv`/`qq` library items with no `work_id`).
+
+* **“All sources” means every row in `sources`, not only the five named in `[syndication]`.** Rejected: the five-source-only reading, because it leaves 13 rows with no named discovery path and the 83,580-row `sb`/`sv`/`qq` backlog unmaterialised. A row may be blocked/metadata-only by policy, but it may not be absent from the coverage report.
+* **The AO3-family starter tags are derived from the imported AO3 catalogue.** Take the top 25 tags by distinct AO3 work count from `work_tags` → `canonical_entities` → `library_items.source_key = 'ao3'`, commit the snapshot, and review it. Rejected: inventing a tag list, and recomputing the config on every pass; both make imports irreproducible.
+* **M75-01 ships first.** Rejected: M75-02 first or both in parallel, because tagging has no new materialised works to consume while the import path is stalled. M75-02 starts only after one forced live import reaches `library_items` and a body-selected row reaches `works`.
+* **The tagging milestone extracts tags, characters and relationships**, plus schema-supported roles/attributes/dynamics. Rejected: tags-only; the owner wants advanced search to filter on cast and ships. Character importance maps onto the existing `protagonist` / `supporting` / `cameo` / `mentioned` vocabulary and relationship importance onto `primary` / `secondary` / `background`; no second vocabulary and no migration. Tag importance uses `work_tags.role`; the numeric `work_tags.prominence` stays the separate weight.
+* **AI output is suggestions only, with a human review door.** Tags use `work_tags.status='suggested'` and `source='inferred'`. Characters and relationships have no `source`/`status`/`confidence` columns, so a shared review table holds the AI proposal and only an accepted proposal writes `work_characters`/`work_relationships`. Rejected: writing AI facts directly into the authoritative tables; it would make generated output indistinguishable from author/curator claims, contrary to §23.7.
+* **Locations are not in this milestone.** No `location` taxonomy kind exists; adding one is a separate schema-and-search card, not a tag alias. Rejected: silently storing locations as tags.
+
 ## Discord companion bot (M45-43)
 
 The owner supplied a dedicated Discord application for Darkhold. It was stored at `~/.config/darkbot-bot.env` mode 0600 and verified live against Discord's `users/@me` endpoint: the token resolves to a bot user whose id equals the supplied application id. No token, public key or store key is recorded in any tree. Reusing the ascend bot identity is explicitly rejected: it would post Darkbot replies as ascend. The gateway half is now wired and proved live: the bot reached READY with the supplied application. The MESSAGE_CONTENT privileged intent is opt-in via `DARKBOT_DISCORD_MESSAGE_CONTENT=1`, because Discord rejected the frame with close 4014 until the developer portal enables that intent. The row remains blocked only on (a) enabling MESSAGE_CONTENT in the Discord developer portal and (b) inviting the bot to a guild for a real command proof.
