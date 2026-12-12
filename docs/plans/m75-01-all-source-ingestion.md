@@ -139,6 +139,32 @@ first, then docs, so no document cites a hash before it exists.
 | live import | SQL before/after on one `library_items.id` | `work_id` non-null, `units` > 0 |
 | source summary | `select payload/checkpoint from jobs where kind='source_sync' order by created_at desc limit 1` | non-empty summary |
 
+## Materialisation (unplanned, required)
+
+The live proof exposed a deeper gap than the alias table: `store_units()` wrote a
+body blob and an `import_units` row, and nothing ever created a `works` row.
+`library_items.work_id` stayed NULL on every successful body import; the 58,042
+existing works came from the catalogue/seed path, not this pipeline. A body
+import could therefore "succeed" while adding nothing a reader could open.
+
+`667ac702` adds the missing write in `imports.rs`, using the existing content
+APIs rather than raw SQL:
+
+1. read every `import_units` row for the job that is `stored`, has a checksum,
+   and has no `unit_id`;
+2. sanitize the stored HTML with `darkhold_scrapers::sanitize::sanitize_fragment`,
+   derive plain text with `exports::html_to_text`, and build a `Document`;
+3. create the work through `content::create_work`, one unit through
+   `content::create_unit`, and one revision through `content::append_revision`;
+4. record the provenance link with `imports::set_import_unit_unit`;
+5. link the reader's row with `imports::set_library_item_work`;
+6. attempt `content::publish_work`; a refusal leaves a draft and does **not**
+   delete stored bodies, because deleting a reader's copy is the deletion
+   workflow, not an import decision.
+
+The caller reloads the library item after this, so `apply_source_tags` sees the
+new `work_id` instead of the pre-materialisation snapshot.
+
 ## Live attempts
 
 ### Attempt 1 — 2026-12-12 18:05 CET, failed at the second lookup
