@@ -58,6 +58,8 @@ Darkhold itself is healthy: `darkhold.service` has been running since 2026-12-09
 
 ### M75-02 — Local-AI chunked tag, character and relationship suggestions, review-only
 
+**Status 2026-12-12:** the pure core and the review table are landed. `ai_entities` (9 tests) proves overlapping UTF-8 chunking, schema validation, duplicate collapse, support counts and tier mapping; migration `0222` and `entity_proposals` (3 tests) prove the proposal table is review-only and enforces the two vocabularies. Still open: the provider `extract` call and mock-provider abstention/outage tests, the review routes, acceptance into `work_characters`/`work_relationships`, the CLI backfill, and the advanced-search proof after acceptance. Nothing is enabled in live config.
+
 **Why:** the archive has 58k works and 142k catalogue rows, and most imported metadata carries source tags but not the characters and relationships a reader actually filters on. The owner wants the advanced-search model populated, not just freeform tags. A small local model can help, but only as a chunked, schema-validated suggestion pipeline — not one prompt over a whole fic.
 
 **Scope:** add a provider-backed suggestion path that:
