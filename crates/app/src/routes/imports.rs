@@ -1877,7 +1877,9 @@ async fn store_credential(
         )));
     }
 
-    let key = SourceKey::new(request.source_key.clone());
+    let key = SourceKey::new(
+        darkhold_scrapers::sources::adapter_key_for(&request.source_key).to_owned(),
+    );
     let adapter = state.registry().by_key(&key).map_err(|_| {
         ApiError(AppError::Validation {
             message: format!("{} is not a source this build knows", request.source_key),
@@ -2095,7 +2097,9 @@ async fn test_credential(
             })
         })?;
 
-    let key = SourceKey::new(row.source_key.clone());
+    let key = SourceKey::new(
+        darkhold_scrapers::sources::adapter_key_for(&row.source_key).to_owned(),
+    );
     let adapter = state.registry().by_key(&key).map_err(|_| {
         ApiError(AppError::Validation {
             message: format!("{} is not a source this build knows", row.source_key),

@@ -930,7 +930,9 @@ async fn resolve_credentials(
     .map_err(transient)?;
 
     Ok(CredentialOutcome::Ready(Box::new(Credentials {
-        source_key: SourceKey::new(row.source_key.clone()),
+        source_key: SourceKey::new(
+            darkhold_scrapers::sources::adapter_key_for(&row.source_key).to_owned(),
+        ),
         username: chosen.label.clone(),
         secret,
         adult_allowed: false,
@@ -1220,11 +1222,12 @@ async fn store_units(
     let fetcher = source.fetcher;
     let work = source.work;
     let credentials = source.credentials;
+    let adapter_key = darkhold_scrapers::sources::adapter_key_for(&row.source_key).to_owned();
     let adapter = registry
-        .by_key(&SourceKey::new(row.source_key.clone()))
+        .by_key(&SourceKey::new(adapter_key.clone()))
         .map_err(|error| {
             fatal(format!(
-                "no adapter for source {:?}: {error}",
+                "no adapter for source {:?} (resolved to {adapter_key:?}): {error}",
                 row.source_key
             ))
         })?;

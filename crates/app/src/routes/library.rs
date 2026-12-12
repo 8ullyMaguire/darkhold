@@ -935,7 +935,9 @@ fn item_json(
 ) -> serde_json::Value {
     let source_display_name = state
         .registry()
-        .by_key(&darkhold_scrapers::SourceKey::new(row.source_key.clone()))
+        .by_key(&darkhold_scrapers::SourceKey::new(
+            darkhold_scrapers::sources::adapter_key_for(&row.source_key).to_owned(),
+        ))
         .map_or_else(
             |_| row.source_key.clone(),
             |adapter| adapter.display_name().to_owned(),

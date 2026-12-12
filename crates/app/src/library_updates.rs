@@ -128,7 +128,9 @@ pub async fn run(state: &AppState, payload: &Value) -> Result<(), HandlerError> 
 /// being down is a fact about that item, and it must not cost the reader the
 /// results for the other forty-nine.
 async fn check_one(state: &AppState, item: &imports::LibraryItem) -> ItemReport {
-    let key = SourceKey::new(item.source_key.clone());
+    let key = SourceKey::new(
+        darkhold_scrapers::sources::adapter_key_for(&item.source_key).to_owned(),
+    );
     let Ok(adapter) = state.registry().by_key(&key) else {
         return ItemReport::unavailable(format!(
             "this build has no adapter for `{}`",
