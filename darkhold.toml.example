@@ -688,3 +688,81 @@ name = "attuned"
 badge = "attuned"
 weight = 0.3
 kinds = ["rating"]
+
+# ── periodic source sync (M67-03/M75-01) ───────────────────────────────────────────────────────────────────────────
+# Off by default in a fresh install. `tags` is a starter list: the top 25 AO3 tags by distinct works in the
+# 2026-12-12 catalogue. The three AO3-software entries (`squidgeworld`, `fanfictionlol`, `adastra`) walk the same
+# tag pages; the XenForo rows are named here so their body policy is explicit even while discovery is `none`.
+[syndication]
+enabled = false
+interval_hours = 24
+max_works_per_listing = 200
+tags = [
+  "Rough Sex",
+  "Dom/sub",
+  "Fucked Silly",
+  "Big Dick",
+  "Oral Sex",
+  "Alternate Universe - Canon Divergence",
+  "Smut",
+  "Gen",
+  "Anal Sex",
+  "Breeding",
+  "Harry Potter - J. K. Rowling",
+  "Vaginal Sex",
+  "Romance",
+  "Master/Slave",
+  "Incest",
+  "Harems",
+  "Explicit Sexual Content",
+  "Alternate Universe",
+  "Harry Potter",
+  "F/M",
+  "Time Travel",
+  "Sex",
+  "Threesome - F/F/M",
+  "Action/Adventure",
+  "Femdom",
+]
+
+[[syndication.sources]]
+source_id = "ao3"
+enabled = true
+older_than = "7d"
+body_audience = "role_operator"
+
+[[syndication.sources]]
+source_id = "squidgeworld"
+enabled = true
+older_than = "7d"
+body_audience = "role_operator"
+
+[[syndication.sources]]
+source_id = "fanfictionlol"
+enabled = true
+older_than = "7d"
+body_audience = "role_operator"
+
+[[syndication.sources]]
+source_id = "adastra"
+enabled = true
+older_than = "7d"
+body_audience = "role_operator"
+
+[[syndication.sources]]
+source_id = "questionablequesting"
+enabled = true
+older_than = "7d"
+body_audience = "role_operator"
+
+[[syndication.sources]]
+source_id = "spacebattles"
+enabled = true
+older_than = "7d"
+body_audience = "role_operator"
+
+[[syndication.sources]]
+source_id = "sufficientvelocity"
+enabled = true
+older_than = "7d"
+body_audience = "role_operator"

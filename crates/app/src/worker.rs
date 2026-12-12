@@ -31,7 +31,7 @@ use std::time::Duration;
 
 use anyhow::{Context, Result};
 use darkhold_db::storage::BlobStore;
-use darkhold_db::{jobs, outbox, imports};
+use darkhold_db::{imports, jobs, outbox};
 use darkhold_domain::jobs::{JobKind, JobState, RetryPolicy};
 use darkhold_domain::JobId;
 use time::OffsetDateTime;
@@ -813,7 +813,15 @@ impl Worker {
                 let summary = crate::source_sync::run(state)
                     .await
                     .map_err(|error| HandlerError::Transient(error.to_string()))?;
-                tracing::info!(target: "darkhold::syndication", "{}", summary.describe());
+                if summary.has_zero_progress() {
+                    tracing::warn!(
+                        target: "darkhold::syndication",
+                        "{}",
+                        summary.describe()
+                    );
+                } else {
+                    tracing::info!(target: "darkhold::syndication", "{}", summary.describe());
+                }
                 Ok(())
             }
             JobKind::PayoutRecalc => {

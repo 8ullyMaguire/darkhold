@@ -297,10 +297,11 @@ pub async fn run(
         return process_bundle(state, &row, import_job_id).await;
     }
 
-    let source_key = SourceKey::new(row.source_key.clone());
+    let adapter_key = darkhold_scrapers::sources::adapter_key_for(&row.source_key).to_owned();
+    let source_key = SourceKey::new(adapter_key.clone());
     let adapter = registry.by_key(&source_key).map_err(|error| {
         fatal(format!(
-            "no adapter for source {:?}: {error}",
+            "no adapter for source {:?} (resolved to {adapter_key:?}): {error}",
             row.source_key
         ))
     })?;
@@ -308,7 +309,7 @@ pub async fn run(
     // Rule 1: a source that is switched off costs no requests. The check is
     // first, and the message names the reason, because "the import failed" with
     // no explanation is what makes an operator look in the wrong place.
-    let source = imports::find_source(state.db(), &row.source_key)
+    let source = imports::find_source(state.db(), &adapter_key)
         .await
         .map_err(transient)?;
     if let Some(source) = &source {

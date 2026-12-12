@@ -207,6 +207,24 @@ fn urlencode(tag: &str) -> String {
     out
 }
 
+/// Resolve a `library_items.source_key` alias to the adapter key this build registers.
+///
+/// The database's older catalogue rows use short keys (`sb`, `sv`, `qq`) while the adapter
+/// registry and the site catalogue use the full source names. Treating the alias as an adapter
+/// key makes every body import fail with `no adapter`, which is silent at the queue level and
+/// looks like a fetch failure in the report. The mapping is deliberately small and explicit: a
+/// new alias must be added here, not guessed from a prefix.
+#[must_use]
+pub fn adapter_key_for(source_key: &str) -> &str {
+    match source_key {
+        "sb" => "spacebattles",
+        "sv" => "sufficientvelocity",
+        "qq" => "questionablequesting",
+        "squidgeworld" | "fanfictionlol" | "adastra" => "ao3",
+        other => other,
+    }
+}
+
 /// The whole catalogue.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -433,6 +451,29 @@ mod tests {
                 }
                 Discovery::None => panic!("`{}` is syncable with nothing to walk", entry.id),
             }
+        }
+    }
+
+    #[test]
+    fn short_catalogue_keys_resolve_to_registered_adapters() {
+        // The database calls these sources `sb`, `sv` and `qq`; the registry does not. The alias
+        // is the difference between a queued import reaching the adapter and failing at lookup.
+        assert_eq!(adapter_key_for("sb"), "spacebattles");
+        assert_eq!(adapter_key_for("sv"), "sufficientvelocity");
+        assert_eq!(adapter_key_for("qq"), "questionablequesting");
+        assert_eq!(adapter_key_for("squidgeworld"), "ao3");
+        assert_eq!(adapter_key_for("fanfictionlol"), "ao3");
+        assert_eq!(adapter_key_for("adastra"), "ao3");
+        assert_eq!(adapter_key_for("spacebattles"), "spacebattles");
+        assert_eq!(adapter_key_for("pawchive"), "pawchive");
+        for alias in ["sb", "sv", "qq", "squidgeworld", "fanfictionlol", "adastra"] {
+            let key = adapter_key_for(alias);
+            assert!(
+                crate::sites::default_registry()
+                    .by_key(&crate::SourceKey::new(key))
+                    .is_ok(),
+                "`{alias}` resolves to `{key}`, which the registry must carry"
+            );
         }
     }
 

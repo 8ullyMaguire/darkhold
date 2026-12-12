@@ -241,14 +241,25 @@ impl Summary {
             .filter(|r| r.skipped.is_some())
             .map(|r| r.source.as_str())
             .collect();
+        let stalled: Vec<&str> = self
+            .sources
+            .iter()
+            .filter(|r| r.skipped.is_none() && r.queued == 0 && r.known == 0)
+            .map(|r| r.source.as_str())
+            .collect();
         format!(
-            "syndication: {seen} works seen, {queued} queued, {known} already known, {} skipped by freshness, {} sources skipped{}",
+            "syndication: {seen} works seen, {queued} queued, {known} already known, {} skipped by freshness, {} sources skipped{}{}",
             self.sources.iter().map(|r| r.freshness_skipped).sum::<usize>(),
             skipped.len(),
             if skipped.is_empty() {
                 String::new()
             } else {
                 format!(" ({})", skipped.join(", "))
+            },
+            if stalled.is_empty() {
+                String::new()
+            } else {
+                format!("; zero progress: {}", stalled.join(", "))
             }
         )
     }
@@ -258,6 +269,51 @@ impl Summary {
     pub fn queued(&self) -> usize {
         self.sources.iter().map(|r| r.queued).sum()
     }
+
+    /// Whether any walked source saw nothing it could queue or recognise.
+    #[must_use]
+    pub fn has_zero_progress(&self) -> bool {
+        self.sources
+            .iter()
+            .any(|report| report.skipped.is_none() && report.queued == 0 && report.known == 0)
+    }
+}
+
+/// The health outcome for one source after a pass.
+///
+/// A pass that saw a listing but queued nothing and recognised nothing has made no progress. That
+/// is the only case that becomes `degraded`; a source whose works were all already known is still
+/// healthy, because the idempotency check proves the listing was read. A source that was skipped
+/// before a request (no adapter, no discovery) is not healthy either: it has no path.
+#[must_use]
+pub fn progress_health(report: &SourceReport) -> &'static str {
+    if report.queued > 0 || report.known > 0 {
+        "healthy"
+    } else {
+        "degraded"
+    }
+}
+
+async fn record_report(
+    state: &AppState,
+    summary: &mut Summary,
+    report: SourceReport,
+) -> anyhow::Result<()> {
+    let health = progress_health(&report);
+    if let Err(error) = imports::set_source_health(state.db(), &report.source, health).await {
+        // A catalogue entry can be newer than the `sources` table (the AO3-family tag pages are
+        // catalogue entries, not adapter keys). The queue work still counts; the next startup's
+        // `sync_source_catalogue` is what adds the adapter-key rows. Do not lose the report for it.
+        tracing::warn!(
+            target: "darkhold::syndication",
+            source = %report.source,
+            %health,
+            %error,
+            "source health was not recorded"
+        );
+    }
+    summary.sources.push(report);
+    Ok(())
 }
 
 /// Run one pass.
@@ -291,12 +347,12 @@ pub async fn run(state: &AppState) -> anyhow::Result<Summary> {
 
         let Some(adapter_key) = &entry.adapter else {
             report.skipped = Some("the catalogue lists no adapter".to_owned());
-            summary.sources.push(report);
+            record_report(state, &mut summary, report).await?;
             continue;
         };
         let Ok(adapter) = registry.by_key(&SourceKey::new(adapter_key.clone())) else {
             report.skipped = Some(format!("no adapter `{adapter_key}` in this build"));
-            summary.sources.push(report);
+            record_report(state, &mut summary, report).await?;
             continue;
         };
 
@@ -322,7 +378,7 @@ pub async fn run(state: &AppState) -> anyhow::Result<Summary> {
         };
         if listings.is_empty() && !discovery_is_walkable(&entry.discovery) {
             report.skipped = Some("no discovery shape this build can walk".to_owned());
-            summary.sources.push(report);
+            record_report(state, &mut summary, report).await?;
             continue;
         }
 
@@ -435,7 +491,7 @@ pub async fn run(state: &AppState) -> anyhow::Result<Summary> {
                     report.queued += 1;
                 }
             }
-            summary.sources.push(report);
+            record_report(state, &mut summary, report).await?;
             continue;
         }
 
@@ -508,7 +564,7 @@ pub async fn run(state: &AppState) -> anyhow::Result<Summary> {
             }
         }
 
-        summary.sources.push(report);
+        record_report(state, &mut summary, report).await?;
     }
 
     Ok(summary)
@@ -685,6 +741,29 @@ mod tests {
             "{}",
             summary.describe()
         );
+    }
+
+    #[test]
+    fn zero_progress_is_degraded_but_already_known_is_healthy() {
+        let empty = SourceReport {
+            source: "spacebattles".to_owned(),
+            ..SourceReport::default()
+        };
+        assert_eq!(progress_health(&empty), "degraded");
+
+        let recognised = SourceReport {
+            source: "spacebattles".to_owned(),
+            known: 7,
+            ..SourceReport::default()
+        };
+        assert_eq!(progress_health(&recognised), "healthy");
+
+        let queued = SourceReport {
+            source: "spacebattles".to_owned(),
+            queued: 1,
+            ..SourceReport::default()
+        };
+        assert_eq!(progress_health(&queued), "healthy");
     }
 
     #[test]

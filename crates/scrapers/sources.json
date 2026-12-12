@@ -36,6 +36,23 @@
       "note": "AO3 software; body pages served to *."
     },
     {
+      "id": "ao3",
+      "name": "Archive of Our Own",
+      "host": "archiveofourown.org",
+      "family": "ao3",
+      "adapter": "ao3",
+      "bodies": "allowed",
+      "robots": {
+        "verdict": "*: /works? /downloads/ /autocomplete/ /external_works/ + search paths; work pages and tag pages allowed",
+        "checked": "2026-12-12"
+      },
+      "discovery": {
+        "kind": "tag_page",
+        "template": "/tags/{tag}/works"
+      },
+      "note": "The origin archive for the AO3 software family. Its robots file disallows the query-shaped /works? listing and search paths, not /works/<id> or /tags/<tag>/works; the importer still re-reads robots.txt before every fetch."
+    },
+    {
       "id": "ficbook",
       "name": "Ficbook",
       "host": "ficbook.net",
@@ -388,6 +405,22 @@
         "kind": "none"
       },
       "note": "XenForo; the site's AI-bot list does not name this client, so the `*` group applies."
+    },
+    {
+      "id": "questionablequesting",
+      "name": "Questionable Questing",
+      "host": "forum.questionablequesting.com",
+      "family": "xenforo",
+      "adapter": "questionablequesting",
+      "bodies": "allowed",
+      "robots": {
+        "verdict": "no robots.txt (404); thread pages answer 200 to the XenForo adapter",
+        "checked": "2026-12-12"
+      },
+      "discovery": {
+        "kind": "none"
+      },
+      "note": "XenForo sibling of SpaceBattles and Sufficient Velocity. It has no robots.txt, so the live fetch is paced by the adapter; discovery needs a forum-listing parser before this row can walk unattended."
     },
     {
       "id": "storiesofarda",

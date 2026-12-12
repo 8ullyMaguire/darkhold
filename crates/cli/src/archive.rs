@@ -5,9 +5,10 @@
 //! curation, not a reader-facing API. Every mutation previews by default.
 
 use clap::{Args, Subcommand};
-use darkhold_db::{imports, jobs, Database, DatabaseConfig};
+use darkhold_db::{imports, jobs, syndication, Database, DatabaseConfig};
 use darkhold_domain::jobs::{JobKind, RetryPolicy};
 use darkhold_domain::{AccountId, ImportJobId};
+use darkhold_scrapers::sources::adapter_key_for;
 use darkhold_scrapers::Catalogue;
 use darkhold_taste::curation::{score, Candidate};
 use serde::Deserialize;
@@ -44,6 +45,19 @@ pub enum ArchiveCommand {
     },
     /// Enqueue body-store imports for the top candidates.
     Bodies {
+        #[arg(long)]
+        limit: Option<usize>,
+    },
+    /// Enqueue body-store imports for metadata-only catalogue rows, newest first.
+    ///
+    /// This is the backlog path, not the taste ranker: it reads no preference file and scores
+    /// nothing. Use it to materialise rows whose source was recorded but whose body was never
+    /// fetched, including the short `sb`/`sv`/`qq` keys that the catalogue registry resolves.
+    Backlog {
+        /// Only this `library_items.source_key` (for example `sb`, `sv` or `qq`).
+        #[arg(long)]
+        source: Option<String>,
+        /// Maximum rows to inspect in this run.
         #[arg(long)]
         limit: Option<usize>,
     },
@@ -91,7 +105,6 @@ fn tags_from(provenance: &str) -> Vec<String> {
 }
 
 pub async fn run(cli: &crate::Cli, args: &ArchiveArgs) -> Result<(), Failure> {
-    let prefs = load(&args.prefs).map_err(|error| environment(error.to_string()))?;
     let account = args
         .account
         .parse::<AccountId>()
@@ -107,20 +120,33 @@ pub async fn run(cli: &crate::Cli, args: &ArchiveArgs) -> Result<(), Failure> {
             )?;
             (Some(cap), apply)
         }
-    };
-
-    let pseud = match &args.command {
-        ArchiveCommand::Bodies { .. } if apply => Some(
-            args.pseud
-                .as_deref()
-                .ok_or_else(|| environment("--pseud is required for archive bodies"))?,
-        ),
-        _ => None,
+        ArchiveCommand::Backlog { limit, .. } => {
+            let cap = limit.unwrap_or(usize::MAX);
+            let apply = crate::safety::mutating(
+                cli,
+                &format!("enqueue at most {cap} catalogue backlog body imports"),
+            )?;
+            (Some(cap), apply)
+        }
     };
 
     let db = Database::connect(&DatabaseConfig::new(&args.db_url))
         .await
         .map_err(|error| environment(error.to_string()))?;
+
+    if let ArchiveCommand::Backlog { source, .. } = &args.command {
+        return run_backlog(
+            &db,
+            account,
+            source.as_deref(),
+            requested_limit.expect("backlog cap set above"),
+            apply,
+            args.pseud.as_deref(),
+        )
+        .await;
+    }
+
+    let prefs = load(&args.prefs).map_err(|error| environment(error.to_string()))?;
     let rows = darkhold_db::taste_curation::candidates(&db, &account.to_string(), 100_000)
         .await
         .map_err(|error| environment(error.to_string()))?;
@@ -217,7 +243,7 @@ pub async fn run(cli: &crate::Cli, args: &ArchiveArgs) -> Result<(), Failure> {
                     &import_id,
                     &job_id.to_string(),
                     &account.to_string(),
-                    pseud.expect("checked above"),
+                    &resolve_pseud(&db, account, &row.source_key, args.pseud.as_deref()).await?,
                     &row.source_key,
                     &row.source_url,
                     "library",
@@ -231,6 +257,136 @@ pub async fn run(cli: &crate::Cli, args: &ArchiveArgs) -> Result<(), Failure> {
                 "body-select queued={queued} skipped_existing={skipped_existing} skipped_unfetchable={skipped_unfetchable} cap={cap} applied={apply}"
             );
         }
+        ArchiveCommand::Backlog { .. } => {
+            unreachable!("the backlog branch returned before ranking")
+        }
     }
     Ok(())
+}
+
+async fn run_backlog(
+    db: &Database,
+    account: AccountId,
+    source: Option<&str>,
+    cap: usize,
+    apply: bool,
+    explicit_pseud: Option<&str>,
+) -> Result<(), Failure> {
+    let limit = i64::try_from(cap).unwrap_or(i64::MAX);
+    let rows =
+        darkhold_db::taste_curation::catalogue_candidates(db, &account.to_string(), source, limit)
+            .await
+            .map_err(|error| environment(error.to_string()))?;
+
+    let mut queued = 0usize;
+    let mut would_queue = 0usize;
+    let mut skipped_existing = 0usize;
+    let mut skipped_local = 0usize;
+    let mut skipped_unfetchable = 0usize;
+
+    for row in rows {
+        if !row.source_url.starts_with("http://") && !row.source_url.starts_with("https://") {
+            skipped_local += 1;
+            continue;
+        }
+        if !body_fetchable(&row.source_url) {
+            skipped_unfetchable += 1;
+            continue;
+        }
+        let key = format!("body:{}", row.library_item_id);
+        if jobs::exists_by_idempotency_key(db, &key)
+            .await
+            .map_err(|error| environment(error.to_string()))?
+        {
+            skipped_existing += 1;
+            continue;
+        }
+        if !apply {
+            println!(
+                "would queue backlog item={} source={} url={}",
+                row.library_item_id, row.source_key, row.source_url
+            );
+            would_queue += 1;
+            continue;
+        }
+
+        let pseud = resolve_pseud(db, account, &row.source_key, explicit_pseud).await?;
+        let import_id = ImportJobId::new().to_string();
+        let job_id = jobs::enqueue(
+            db,
+            JobKind::Import,
+            &serde_json::json!({
+                "import_job_id": import_id,
+                "body_policy": "store"
+            })
+            .to_string(),
+            Some(&key),
+            Some(account),
+            0,
+            &RetryPolicy::default(),
+        )
+        .await
+        .map_err(|error| environment(error.to_string()))?;
+        imports::create_import_job(
+            db,
+            &import_id,
+            &job_id.to_string(),
+            &account.to_string(),
+            &pseud,
+            &row.source_key,
+            &row.source_url,
+            "library",
+            false,
+        )
+        .await
+        .map_err(|error| environment(error.to_string()))?;
+        queued += 1;
+    }
+
+    println!(
+        "backlog queued={queued} would_queue={would_queue} skipped_existing={skipped_existing} skipped_local={skipped_local} skipped_unfetchable={skipped_unfetchable} cap={cap} applied={apply}"
+    );
+    Ok(())
+}
+
+/// Find or create the per-source pseud that owns a catalogue import.
+///
+/// The source catalogue's display name is used for a newly created pseud, so a reader sees
+/// "SpaceBattles" rather than a database key. A caller-supplied pseud wins, which keeps the
+/// operator's explicit attribution possible.
+async fn resolve_pseud(
+    db: &Database,
+    account: AccountId,
+    source_key: &str,
+    explicit: Option<&str>,
+) -> Result<String, Failure> {
+    if let Some(pseud) = explicit {
+        return Ok(pseud.to_owned());
+    }
+    let canonical = adapter_key_for(source_key);
+    let catalogue = Catalogue::bundled().ok();
+    let entry = catalogue
+        .as_ref()
+        .and_then(|catalogue| catalogue.get(source_key));
+    // A catalogue entry's own id is the pseud key, so a backlog import and the periodic sync
+    // attribute a work to the same source pseud. The short database aliases (`sb`, `sv`, `qq`)
+    // have no entry of their own, so they use the adapter key instead.
+    let pseud_key = if entry.is_some() {
+        source_key
+    } else {
+        canonical
+    };
+    let display = entry
+        .map(|entry| entry.name.clone())
+        .or_else(|| {
+            catalogue
+                .as_ref()
+                .and_then(|catalogue| catalogue.get(canonical))
+                .map(|entry| entry.name.clone())
+        })
+        .unwrap_or_else(|| pseud_key.to_owned());
+    syndication::ensure_pseud(db, account, pseud_key, &display)
+        .await
+        .map(|pseud| pseud.to_string())
+        .map_err(|error| environment(format!("could not create a pseud for {pseud_key}: {error}")))
 }
