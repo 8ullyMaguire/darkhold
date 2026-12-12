@@ -58,6 +58,7 @@ pub mod engagement;
 pub mod engagement_overlap;
 pub mod entity_closure;
 pub mod entity_floor;
+pub mod entity_proposals;
 pub mod erasure;
 pub mod events;
 pub mod exchange;

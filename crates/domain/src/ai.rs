@@ -30,6 +30,7 @@ use std::pin::Pin;
 
 use serde::{Deserialize, Serialize};
 
+use crate::ai_entities::EntityBundle;
 use crate::{AppError, Result};
 
 /// The AI tasks §23.7 enumerates, plus pre-read scoring.
@@ -279,6 +280,19 @@ pub trait AiProvider: Send + Sync {
         &'a self,
         request: &'a AiRequest,
     ) -> Pin<Box<dyn Future<Output = AiOutcome<Vec<PreReadVerdict>>> + Send + 'a>>;
+
+    /// Extract entities from one chunk.
+    ///
+    /// The default is an abstention, not an empty bundle: a provider that has
+    /// not implemented extraction has not answered "nothing was found", and a
+    /// caller must be able to tell those apart. The OpenAI-compatible adapter
+    /// overrides this; a deterministic test provider can too.
+    fn extract<'a>(
+        &'a self,
+        _request: &'a AiRequest,
+    ) -> Pin<Box<dyn Future<Output = AiOutcome<EntityBundle>> + Send + 'a>> {
+        Box::pin(async { Err(AiAbstain::NotConfigured) })
+    }
 
     /// What actually was charged, after the fact.
     ///
