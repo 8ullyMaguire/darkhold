@@ -209,6 +209,59 @@ async fn rejected_and_accepted_are_not_reversible_by_the_other_door() {
 }
 
 #[tokio::test]
+async fn relationship_is_written_only_by_acceptance() {
+    let (db, dir) = database("relationship").await;
+    let (account, work) = fixture(&db).await;
+    let mut proposal = proposal(&work, "relationship", "Harry Potter");
+    proposal.object_name = Some("Ginny Weasley".to_owned());
+    proposal.rel_type = Some("romantic".to_owned());
+    proposal.prominence = "secondary".to_owned();
+    proposal.is_pov = false;
+    insert_suggestions(&db, &[proposal]).await.expect("insert");
+
+    let before: i64 = match db.backend() {
+        darkhold_db::Backend::Sqlite => {
+            sqlx::query_scalar("SELECT count(*) FROM work_relationships")
+                .fetch_one(db.sqlite_pool().expect("sqlite"))
+                .await
+                .expect("count")
+        }
+        darkhold_db::Backend::Postgres => {
+            sqlx::query_scalar("SELECT count(*) FROM work_relationships")
+                .fetch_one(db.postgres_pool().expect("postgres"))
+                .await
+                .expect("count")
+        }
+    };
+    assert_eq!(before, 0, "extraction must not write work_relationships");
+
+    let suggested = list_for_work(&db, &work, Some("suggested"))
+        .await
+        .expect("list");
+    assert_eq!(suggested.len(), 1);
+    accept_entity_proposal(&db, &suggested[0].id, &account)
+        .await
+        .expect("accept");
+    let (rel_type, prominence): (String, String) = match db.backend() {
+        darkhold_db::Backend::Sqlite => {
+            sqlx::query_as("SELECT rel_type, prominence FROM work_relationships")
+                .fetch_one(db.sqlite_pool().expect("sqlite"))
+                .await
+                .expect("row")
+        }
+        darkhold_db::Backend::Postgres => {
+            sqlx::query_as("SELECT rel_type, prominence FROM work_relationships")
+                .fetch_one(db.postgres_pool().expect("postgres"))
+                .await
+                .expect("row")
+        }
+    };
+    assert_eq!(rel_type, "romantic");
+    assert_eq!(prominence, "secondary");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[tokio::test]
 async fn tag_suggestion_is_suggested_until_accepted_and_never_author_sourced() {
     let (db, dir) = database("tag").await;
     let (_account, work) = fixture(&db).await;
