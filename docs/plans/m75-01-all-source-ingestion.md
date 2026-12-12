@@ -229,10 +229,38 @@ and `GET /works/b70d8059-…/units/f78236e4-…` is `200` and contains the store
 opening line `Fri Feb 01, 1991`. `GET /tags/Alternate%20Universe` is `200` and
 renders its tag document.
 
-The release binary at `~/.cargo-target/darkhold/release/darkhold` was replaced
-with the lean debug build only to drain the queue with the materialiser; the
-previous release binary is kept as `darkhold.release-bc2baf15` and must be
-replaced by a fresh release build before the milestone is called shipped.
+## Coverage after the live drain
+
+At 2026-12-12 23:0x CET, with the materialising worker running:
+
+```
+source_key  linked  items
+sb              29  35,927
+sv               0  27,505
+qq               0  20,148
+```
+
+The `sb` path is proved end to end. The other two are not:
+
+* `sv` rows selected by `backlog` have **no threadmark list** on their
+  `/threadmarks` page (`xenforo thread N has no threadmark list on this page`);
+  eight of ten attempts failed that way. The SV threads that do expose
+  `structItem` (checked `1081`, `1022`, `1003`, `114`) are older rows that
+  `backlog` does not select. This is a selection problem, not a parser failure.
+* `qq` answers `qq refused the request as automated; it may pass on a later
+  attempt` for every row. The adapter has no cookie or auth path by design, so
+  this source cannot be proved with the current client. It is a policy/anti-bot
+  block, not a materialiser failure.
+
+Stale state: 44 `import_jobs` rows remain `running` even though their generic
+`jobs` row is `failed`. The generic queue no longer has queued work; the stale
+`import_jobs` state is a separate observability bug and must not be read as
+"still importing". The worker did not lose any stored body.
+
+The service is running the lean debug binary because the release link on this
+host is the remaining blocker; `darkhold.release-bc2baf15` is the preserved
+release and the lean release is being built separately.
+
 
 
 
