@@ -261,6 +261,12 @@ The service is running the lean debug binary because the release link on this
 host is the remaining blocker; `darkhold.release-bc2baf15` is the preserved
 release and the lean release is being built separately.
 
+Deployed at 2026-12-13 00:56 CET as `0.1.0+ad4cdc24` (lean debug, 239 MB); all
+four units active and `/healthz` reports `environment=production`. The review
+door is mounted inside the API nest: an unauthenticated
+`GET /api/v1/works/b70d8059-f8cf-4756-8922-667e95e9be60/suggestions` returns
+`401`, while the public work page returns `200`.
+
 
 
 
