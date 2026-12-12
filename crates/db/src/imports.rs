@@ -1529,6 +1529,55 @@ pub async fn group_pawchive_library_items(
     Ok(report)
 }
 
+/// Attach a materialised work to the library item that produced it.
+///
+/// The import path stores bodies before it knows whether the row can become a
+/// work; this is the write that closes the loop. It is deliberately separate
+/// from [`upsert_library_item`] so a re-import cannot clear an existing link.
+pub async fn set_library_item_work(db: &Database, item_id: &str, work_id: &str) -> Result<()> {
+    let sql = db.sql(
+        "UPDATE library_items SET work_id = ?, updated_at = datetime('now') WHERE id = ?",
+        "UPDATE library_items SET work_id = ?::uuid, updated_at = now() WHERE id::text = ?",
+    );
+    let affected = run!(db, &sql, |query| query.bind(work_id).bind(item_id)).await?;
+    if affected == 0 {
+        anyhow::bail!("library item {item_id} not found");
+    }
+    Ok(())
+}
+
+/// Record the unit an imported chapter became.
+///
+/// `import_units.unit_id` is the provenance link; without it a retry cannot
+/// tell a stored-but-unmaterialised chapter from one already in a work.
+pub async fn set_import_unit_unit(
+    db: &Database,
+    import_unit_id: &str,
+    unit_id: &str,
+) -> Result<()> {
+    let sql = db.sql(
+        "UPDATE import_units SET unit_id = ? WHERE id = ?",
+        "UPDATE import_units SET unit_id = ?::uuid WHERE id::text = ?",
+    );
+    match db.backend() {
+        Backend::Sqlite => {
+            sqlx::query(&sql)
+                .bind(unit_id)
+                .bind(import_unit_id)
+                .execute(db.sqlite_pool().expect("sqlite handle"))
+                .await?;
+        }
+        Backend::Postgres => {
+            sqlx::query(&sql)
+                .bind(unit_id)
+                .bind(import_unit_id)
+                .execute(db.postgres_pool().expect("postgres handle"))
+                .await?;
+        }
+    }
+    Ok(())
+}
+
 /// One reader's copy, by identifier. Scoped to the account: a library item is
 /// private, and a lookup that did not scope by account would be an enumeration.
 pub async fn get_library_item(

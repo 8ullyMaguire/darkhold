@@ -25,14 +25,20 @@
 //! (spec §11.1).
 
 use anyhow::Result;
+use darkhold_db::content::{self, RevisionInput};
 use darkhold_db::storage::BlobStore;
 use darkhold_db::{imports, jobs};
+use darkhold_domain::document::Document;
+use darkhold_domain::exports::html_to_text;
 use darkhold_domain::imports::{plan_import, ImportPlan, ImportedWork, UnitChange, UnitIdentity};
-use darkhold_domain::JobId;
+use darkhold_domain::policy::{Actor, AgeState};
+use darkhold_domain::{AccountId, JobId, PseudId};
 use darkhold_scrapers::registry::Registry;
+use darkhold_scrapers::sanitize::sanitize_fragment;
 use darkhold_scrapers::{
     Credentials, FetchPolicy, Fetcher, SafeFetcher, SourceAdapter, SourceKey, SourceWork,
 };
+use std::str::FromStr;
 
 use crate::config::{Config, RunScope};
 
@@ -699,6 +705,21 @@ pub async fn run(
     // returns its existing reference; a new URL creates a reference with a
     // placeholder hash and an availability link. The health monitor fills in
     // the hash on its first check.
+    let item = match materialise_work(state, &row, &item, &work).await {
+        Ok(item) => item,
+        Err(error) => {
+            let message = error.message();
+            if let Err(record_error) =
+                fail_import(state, import_job_id, "materialise_failed", &message).await
+            {
+                tracing::warn!(
+                    %record_error,
+                    "materialisation failed and the import could not be marked failed"
+                );
+            }
+            return Err(error);
+        }
+    };
     let media_summary = rescue_import_media(state.db(), &item, &stored).await;
 
     // §32.7.10: carry the source's own tags into the taxonomy. `SourceWork::tags`
@@ -743,6 +764,131 @@ fn tag_labels(tags: &[String]) -> Vec<String> {
         out.push(label.to_owned());
     }
     out
+}
+
+/// Turn stored import bodies into a real work, its units and their revisions.
+///
+/// This is the missing half of the import path. `store_units` writes bytes and
+/// `import_units` provenance; until those become `works`/`units`/`revisions`
+/// there is no work for a reader to open and nothing for `apply_source_tags` to
+/// tag. The write is deliberately after storage, not instead of it: a retry can
+/// resume from the stored checksums without fetching the source again.
+///
+/// Returns the refreshed library item, because the caller must see the new
+/// `work_id` rather than the pre-materialisation snapshot it held.
+async fn materialise_work(
+    state: &AppState,
+    row: &imports::ImportJob,
+    item: &imports::LibraryItem,
+    source_work: &SourceWork,
+) -> Result<imports::LibraryItem, HandlerError> {
+    if item.work_id.is_some() {
+        return Ok(item.clone());
+    }
+
+    let pending: Vec<imports::ImportUnit> = imports::list_import_units(state.db(), &row.id)
+        .await
+        .map_err(transient)?
+        .into_iter()
+        .filter(|unit| {
+            unit.state == "stored" && unit.unit_id.is_none() && unit.content_blob_checksum.is_some()
+        })
+        .collect();
+    if pending.is_empty() {
+        return Ok(item.clone());
+    }
+
+    let store = BlobStore::new(state.config().storage.root.clone());
+    let mut bodies = Vec::with_capacity(pending.len());
+    for unit in pending {
+        let checksum = unit
+            .content_blob_checksum
+            .as_deref()
+            .expect("filtered for a checksum");
+        let bytes = tokio::fs::read(store.path_for(checksum))
+            .await
+            .map_err(transient)?;
+        let html = String::from_utf8_lossy(&bytes);
+        let sanitized = sanitize_fragment(&html, None);
+        let plain = html_to_text(&sanitized);
+        if plain.trim().is_empty() {
+            // A stored-but-empty chapter is not a revision. Leaving the import
+            // unit unmaterialised keeps the provenance honest and lets a later
+            // fetch replace it.
+            continue;
+        }
+        let document = Document::from_plain(&plain);
+        let mut input = RevisionInput::from_document(&document, None);
+        input.sanitized_html = sanitized;
+        input.plain_text = plain;
+        input.word_count = i64::from(document.word_count());
+        bodies.push((unit, input));
+    }
+    if bodies.is_empty() {
+        return Ok(item.clone());
+    }
+
+    let owner = PseudId::from_str(&row.pseud_id)
+        .map_err(|error| fatal(format!("import owner is not a pseud: {error}")))?;
+    let title = source_work.title.trim();
+    let title = if title.is_empty() {
+        "Untitled import"
+    } else {
+        title
+    };
+    let work = content::create_work(state.db(), owner, title, Some("public"))
+        .await
+        .map_err(transient)?;
+
+    for (import_unit, input) in bodies {
+        let unit_title = if import_unit.title.trim().is_empty() {
+            format!("Chapter {}", import_unit.ordinal)
+        } else {
+            import_unit.title.clone()
+        };
+        let unit = content::create_unit(state.db(), work.id, &unit_title)
+            .await
+            .map_err(transient)?;
+        content::append_revision(state.db(), unit.id, work.id, owner, &input, None, None)
+            .await
+            .map_err(transient)?;
+        imports::set_import_unit_unit(state.db(), &import_unit.id, &unit.id.to_string())
+            .await
+            .map_err(transient)?;
+    }
+
+    imports::set_library_item_work(state.db(), &item.id, &work.id.to_string())
+        .await
+        .map_err(transient)?;
+
+    // Publication is a separate policy judgement. If readiness or the
+    // contributor check refuses it, the work and its units still exist as a
+    // draft and the import is not rolled back: deleting a reader's stored
+    // bodies because a publication rule refused is the deletion workflow, not
+    // an import decision.
+    let account = AccountId::from_str(&row.account_id)
+        .map_err(|error| fatal(format!("import owner is not an account: {error}")))?;
+    let actor = Actor {
+        account_id: account,
+        pseud_id: owner,
+        age_state: AgeState::DeclaredAdult,
+        trusted_reviewer: false,
+    };
+    if let Err(error) = content::publish_work(state.db(), &work, &actor, work.version, None).await {
+        tracing::warn!(
+            import_job_id = %row.id,
+            work_id = %work.id,
+            %error,
+            "an imported work was materialised but not published"
+        );
+    }
+
+    Ok(
+        imports::get_library_item(state.db(), &item.id, &row.account_id)
+            .await
+            .map_err(transient)?
+            .unwrap_or_else(|| item.clone()),
+    )
 }
 
 /// Attach `work.tags` to the imported work as taxonomy nodes.
