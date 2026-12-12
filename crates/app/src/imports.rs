@@ -255,11 +255,21 @@ pub async fn settle_source_health(
     state: &AppState,
     import_job_id: &str,
 ) -> Result<Vec<imports::SourceHealthChange>> {
-    if imports::get_import_job(state.db(), import_job_id)
-        .await?
-        .is_none()
-    {
+    let Some(job) = imports::get_import_job(state.db(), import_job_id).await? else {
         return Ok(Vec::new());
+    };
+    // The library item keeps its historical short key (`sb`, `sv`, `qq`) so a
+    // materialised backlog row stays the same row. The health row is keyed by
+    // the adapter, so an import that completed under an alias would otherwise
+    // leave `spacebattles` at `unknown` for ever.
+    let adapter_key = darkhold_scrapers::sources::adapter_key_for(&job.source_key);
+    if adapter_key != job.source_key {
+        let health = if job.state == "completed" {
+            "healthy"
+        } else {
+            "degraded"
+        };
+        imports::set_source_health(state.db(), adapter_key, health).await?;
     }
     imports::recompute_source_health(state.db(), imports::HEALTH_WINDOW_DAYS).await
 }
