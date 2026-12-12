@@ -31,39 +31,59 @@ Done (earlier): TA1 private taste pipeline, TA2 daily aggregation and TA3-1 BFS 
 Darkhold itself is healthy: `darkhold.service` has been running since 2026-12-09, `/api/v1/meta` reports `0.1.0+08ba329f`, `/healthz` is 200 on the host and at the public origin. The database has **58,042 works, 127,474 units and 142,036 `library_items`**. The import path is the problem:
 
 - **Zero new works or units in seven days.** The newest `works.created_at` and `units.created_at` are both **2026-10-27**; zero rows were created in the last 24 hours or seven days. The newest `library_items.created_at` is **2026-12-06** (AO3).
-- **84,811 library items have no `work_id`; 46,281 have never been synced.** The catalogue is much larger than the public shelf, and most of it has never been materialised.
+- **84,811 library items have no `work_id`; 83,580 of those are `sb`, `sv` and `qq` alone.** `sb` 35,927 / `sv` 27,505 / `qq` 20,148 all have **zero** works; only `archive` (28,488), `pawchive` (26,655) and `ao3` (2,082) have any materialised works. The catalogue is not the shelf: most of the biggest sources were recorded as metadata and never turned into readable works.
 - **The last import job was 2026-12-01.** `import_jobs`: 2,761 completed, 1,085 cancelled, 3 failed; no queued/running import. `jobs`: 20,581 succeeded, 1,088 cancelled; no queued job.
 - **`source_sync` is alive but not doing meaningful discovery.** 35 successful passes, the latest at `2026-12-12T00:00:23Z`. But `[syndication] tags` is empty, and the configured source IDs are `pawchive`, `ao3`, `qq`, `sv`, `sb`. The bundled catalogue’s syncable IDs are `squidgeworld`, `fanfictionlol`, `adastra` (tag pages), `scribblehub` (listing) and `pawchive` (author frontier). The three AO3-family tag pages are never walked without tags, and `ao3`/`qq`/`sv`/`sb` do not match their catalogue entries. Only Pawchive and ScribbleHub are actually walked, and their candidates are already known.
 - **Bodies are a separate, stalled path.** `darkhold-archive-bodies.timer` runs daily, but since at least 2026-12-09 it reports `body-select queued=0 skipped_existing=20792 skipped_unfetchable=24232 cap=18446744073709551615 applied=true`. Discovery is metadata-only by design (`body_policy: skip`); no new works enter the body archive until discovery gives it new candidates.
 - **The bundle door is rejecting an external push.** `POST /api/v1/imports/bundle` returned `401` twice a day (latest `2026-12-12T05:53:31Z`) from `90.162.36.189`, `curl/8.5.0`; no bundle import job was created.
 - **Source health is not measured.** 14 of 15 `sources` rows are `health = unknown`; only Pawchive is `degraded`, last checked `2026-11-21`.
 
-### M75-01 — Restore all-source discovery and make zero progress visible
+**Owner decisions, 2026-12-12:** “all sources” means **every row in `sources`**, including rows with no discovery shape; the AO3-family starter tags are **derived from the top tags already in the imported AO3 catalogue**, not invented; **M75-01 ships first** and must prove a live import before M75-02 starts; the tagging milestone extracts **tags, characters and relationships** (plus the schema-supported roles/warnings), with **main / secondary / background prominence** exposed to advanced search. Locations are not an existing taxonomy kind and are a separate schema decision, not silently folded into tags.
 
-**Why:** the current sync is a two-source pass wearing a five-source config. “All works from all sources” cannot be true while tag pages have no tags and four configured IDs do not exist in the catalogue.
+### M75-01 — Restore all-source ingestion, including the 83,580-row backlog
 
-**Scope:** map every `[[syndication.sources]]` entry to a bundled catalogue ID; declare the tag pages explicitly (owner names the tags — no invented default); make a tag-page source with no tag a *named skip*, not a silent empty pass; make `source_sync` emit its `Summary` (`seen/queued/known/freshness_skipped/skipped`) into the job row or log; mark the source health check as `degraded` when a pass sees zero candidates or queues zero with no “already known” evidence. Reuse `source_sync`, `SafeFetcher`, `Catalogue`, the adapter registry and the existing import queue. No second crawler, no body fetch from discovery, no robots bypass.
+**Why:** the current sync is a two-source pass wearing a five-source config. “All works from all sources” cannot be true while tag pages have no tags, four configured IDs do not exist in the catalogue, and 83,580 existing `sb`/`sv`/`qq` rows have no `work_id`. The owner’s decision is every one of the 15 `sources` rows, not only the five currently named in `[syndication]`.
 
-**Acceptance:** a unit test proves a configured tag queues one import for a tag-page source and a missing tag is reported as skipped; a forced live pass queues at least one import that reaches `library_items`; the daily body wrapper then selects at least one of those rows and one `works` row materialises with a unit. The next `source_sync` row must show non-zero `seen` or an explicit “all known” count, and a zero-progress pass must be visible in `/admin` or the worker log.
+**Scope:**
 
-**Non-goals:** claiming “all sources” before every catalogue source has either a discovery shape or a named skip; enabling blocked/metadata-only sources; turning discovery into a body crawl.
+1. **Inventory first, no silent rows.** Map all 15 `sources` rows (`ao3`, `chyoa`, `efiction`, `ffnet`, `ficbook`, `fictionpress`, `pawchive`, `questionablequesting`, `royalroad`, `scribblehub`, `spacebattles`, `sufficientvelocity`, `syosetu`, `theforce`, `wattpad`) to a bundled catalogue entry and a discovery shape. Record the alias layer explicitly (`sb`/`sv`/`qq`/`ao3` are not catalogue IDs). A row with no mapping is a red coverage item, not a skip.
+2. **Materialise the backlog before adding more links.** `sb` 35,927, `sv` 27,505 and `qq` 20,148 rows already exist with zero works. Drive them through the existing body-selection wrapper; for sources whose policy is `blocked` or `metadata_only`, record the policy and fetch nothing. Prove at least one row from each of the three sources becomes a `works` row with a `units` row and stored body.
+3. **Turn on the three tag-page sources.** Add `squidgeworld`, `fanfictionlol` and `adastra` with a committed starter tag list derived from the top 25 tags by distinct AO3 work count in the imported catalogue (query `work_tags` → `canonical_entities` → `library_items.source_key = 'ao3'`, snapshot 2026-12-12). The list is reviewed and committed, not recomputed on every pass. Fix `[[syndication.sources]]` so every `source_id` matches the catalogue.
+4. **Add a discovery shape for every remaining row.** For each `sources` row with `Discovery::None` or no catalogue entry, add the family adapter/discovery shape (`ao3`, `efiction`, `xenforo`, `royalroad`, `scribblehub`, `wattpad`, `ficbook`, `syosetu`, `custom`) or route it through the existing bulk-archive intake. A row may be `blocked`/`metadata_only` by policy, but it may not be absent from the coverage report. This may split into per-family sub-cards; M75-01 stays open until every row has a named path.
+5. **Make progress observable.** Put `source_sync`’s `Summary` (`seen/queued/known/freshness_skipped/skipped`) in the job row or a structured log; mark a source `degraded` when a pass sees zero candidates or queues zero without “already known” evidence; expose the same in `/admin`.
 
-### M75-02 — Local-AI chunked tag suggestions, review-only
+**Acceptance:** the inventory query returns 15 rows with no `unknown` path; a configured tag queues one import for a tag-page source; a forced live pass queues at least one import that reaches `library_items`; a body-selection pass turns one `sb`/`sv`/`qq` backlog row into a `works` row with a `units` row; every one of the 15 rows has either a live discovery shape or a documented blocked/metadata-only policy; the next `source_sync` row shows non-zero `seen` or an explicit “all known” count; a zero-progress pass is visible in `/admin` or the worker log.
 
-**Why:** the archive has 58k works and 142k catalogue rows, and most imported metadata carries source tags but not the tags a reader actually filters on. A small local model can help, but only as a chunked, schema-validated suggestion pipeline — not one prompt over a whole fic.
+**Non-goals:** fetching bodies from `blocked`/`metadata_only` sources; bypassing robots; a blind body crawl of all 142k catalogue rows; starting M75-02 before one live import is proved.
+
+### M75-02 — Local-AI chunked tag, character and relationship suggestions, review-only
+
+**Why:** the archive has 58k works and 142k catalogue rows, and most imported metadata carries source tags but not the characters and relationships a reader actually filters on. The owner wants the advanced-search model populated, not just freeform tags. A small local model can help, but only as a chunked, schema-validated suggestion pipeline — not one prompt over a whole fic.
 
 **Scope:** add a provider-backed suggestion path that:
-1. chunks the stored unit text at chapter/scene boundaries (target 4,000–6,000 characters, paragraph overlap; never split UTF-8 or a word), with a deterministic fallback and a hard per-run budget;
-2. sends each chunk to a local Ollama/OpenAI-compatible model with a **JSON schema** for tags, characters, relationships and warnings; unparseable/out-of-range output is an abstention, not coerced;
-3. clusters and deduplicates per-work suggestions across chunks (the same tag from ten chunks is one suggestion with support, not ten tags), and records per-chunk provenance/confidence;
-4. writes only `work_tags.status = 'suggested'`, `source = 'inferred'` via the existing tag tables/`tag_inference` proposal seam — never `applied`, never public, never a ranking input;
-5. exposes a human review queue (accept/reject/merge) and a per-work “why this suggestion” panel.
 
-Reuse `work_tags`, `tag_inference`, the existing tag vocabulary and the provider adapter pattern from `gap-c-ai-pre-read-scoring`; no new tag table. The model must be optional: no provider means no suggestions and an explicit “not configured” state. The pipeline runs only for works the operator opts in, with per-author/provider consent re-checked at call time, and never stores raw chunks or generated prose in the repository. Whole-work-dependent tags (endgame pairing, twist, overall tone) stay out of the first milestone; the card names that limitation instead of pretending the model saw the ending.
+1. Chunks the stored unit text at chapter/scene boundaries (target 4,000–6,000 characters, paragraph overlap; never split UTF-8 or a word), with a deterministic fallback and a hard per-run budget.
+2. Sends each chunk to a local Ollama/OpenAI-compatible model with a **JSON schema** for:
+   - tags, including fandom and warning kinds;
+   - characters, with aliases and evidence;
+   - relationships, with participant names, `rel_type` and evidence;
+   - the schema-supported character roles/attributes and relationship dynamics where the model can support them.
+   Unparseable or out-of-range output is an abstention, not coerced.
+3. Maps the model’s importance onto the **existing store vocabularies**, not a new one:
+   - characters: `protagonist` = main, `supporting` = secondary, `cameo`/`mentioned` = background; `is_pov` only when the prose supports it;
+   - relationships: `primary` / `secondary` / `background` (already the check constraint);
+   - tags: `role` is `primary` / `secondary` / `background`; the numeric `prominence` stays the separate weight.
+4. Clusters and deduplicates per-work suggestions across chunks: one tag/character/relationship with support across N chunks is one suggestion, not N rows. Resolve names to existing `canonical_entities` where possible; a new canonical entity is a review proposal, never created silently.
+5. Writes **suggestions only**, never authoritative rows:
+   - tags: existing `work_tags.status='suggested'`, `source='inferred'`, with confidence;
+   - characters/relationships: the current tables have no `source`/`status`/`confidence`, so add one shared review table (work id, kind, payload, support, confidence, status) and write the real `work_characters` / `work_relationships` row only when a human accepts. Do not make AI output indistinguishable from author/curator facts.
+6. Exposes a human review queue (accept/reject/merge) and a per-work “why this suggestion” panel showing chunk support and evidence. Accepted character/relationship rows feed the existing `character:` / `relationship:` query grammar, including `prominence` and `is_pov`.
 
-**Acceptance:** fixture chunker test proves overlap, no UTF-8 split and no lost final chunk; a mock provider returns valid and malformed JSON and the malformed case abstains; a two-chunk duplicate collapses to one suggestion with support=2; a review action moves `suggested` to `applied` only through the human door; a re-run is idempotent and a provider outage leaves every existing tag unchanged. Mutation-gated like the other AI rows.
+The model must be optional: no provider means no suggestions and an explicit “not configured” state. The pipeline runs only for works the operator opts in, with per-author/provider consent re-checked at call time, and never stores raw chunks or generated prose in the repository. Whole-work-dependent tags (endgame pairing, twist, overall tone) stay out of the first milestone; the card names that limitation instead of pretending the model saw the ending.
 
-**Non-goals:** auto-apply, public AI tags, composite quality scores, a vector store, a second import pipeline, or using the model to decide whether a work is imported.
+**Acceptance:** fixture chunker test proves overlap, no UTF-8 split and no lost final chunk; a mock provider returns valid and malformed JSON and the malformed case abstains; a two-chunk duplicate collapses to one suggestion with support=2; a character with `protagonist` evidence survives aggregation while a one-mention cameo lands as `cameo`; a relationship lands with the allowed `rel_type` and `prominence`; a review action moves `suggested` to `applied` only through the human door and the accepted row is then returned by `character:X+prominence:protagonist` / `relationship:A/B+type:romantic+prominence:primary`; a re-run is idempotent and a provider outage leaves every existing tag/character/relationship unchanged. Mutation-gated like the other AI rows.
+
+**Non-goals:** auto-apply, public AI tags, composite quality scores, a vector store, a second import pipeline, locations (no `location` taxonomy kind exists; a separate schema card must add the kind and the search grammar), or using the model to decide whether a work is imported.
 
 ## Skeleton port refactor — queued, not started (2026-11-26)
 
