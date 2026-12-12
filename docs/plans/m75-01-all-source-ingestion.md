@@ -224,6 +224,11 @@ Every chapter has text (`word_count` 727/457/793/890/1445; `plain_text`
 4,355/2,738/4,686/5,398/8,375 characters). This is the first import in this
 milestone that reached a body-selected `works` row.
 
+The live site serves it: `GET /works/b70d8059-…` is `200` with the work title,
+and `GET /works/b70d8059-…/units/f78236e4-…` is `200` and contains the stored
+opening line `Fri Feb 01, 1991`. `GET /tags/Alternate%20Universe` is `200` and
+renders its tag document.
+
 The release binary at `~/.cargo-target/darkhold/release/darkhold` was replaced
 with the lean debug build only to drain the queue with the materialiser; the
 previous release binary is kept as `darkhold.release-bc2baf15` and must be
