@@ -434,8 +434,12 @@ impl SourceAdapter for ArchiveSoftware {
         }
     }
     fn wall(&self) -> Wall {
-        // AO3 is behind a Cloudflare challenge that rejects non-browser TLS fingerprints.
-        Wall::Fingerprint
+        // The AO3 origin answers a plain client with the real page; the browser
+        // fingerprint transport was measured to receive Cloudflare's 525 error
+        // page for the same work (2026-12-13). Declaring a wall that the site
+        // does not require made every import refuse a readable work, so this
+        // source stays on the plain transport.
+        Wall::None
     }
 
     fn can_handle(&self, url: &Url) -> bool {
@@ -464,6 +468,28 @@ impl SourceAdapter for ArchiveSoftware {
             target.push_str("?view_adult=true");
         }
         let page = fetch.get(&target).await?;
+        let (gated, continue_at) = {
+            let document = Html::parse_document(&page.body);
+            (
+                is_adult_gate(&document),
+                adult_continue_url(&document, url),
+            )
+        };
+        let page = if gated {
+            // AO3's interstitial does not clear on the work URL even with
+            // `?view_adult=true`; its own "Yes, Continue" link names the first
+            // chapter with that parameter, and following it sets the session
+            // cookie the rest of the run shares. Accepting the warning is a
+            // per-run preference, not a stored cookie and not a login.
+            let next = continue_at.ok_or_else(|| {
+                SourceError::AuthRequired(
+                    "AO3's adult-content page carried no continue link".to_owned(),
+                )
+            })?;
+            fetch.get(&next).await?
+        } else {
+            page
+        };
         let parsed = Url::parse(&page.final_url).unwrap_or_else(|_| url.clone());
         self.parse_work(&page.body, &parsed)
     }
@@ -667,6 +693,25 @@ fn is_adult_gate(document: &Html) -> bool {
         .unwrap_or(false)
 }
 
+/// The interstitial's own continue link, made absolute.
+///
+/// The link names the first chapter rather than the work, which is why appending
+/// `?view_adult=true` to the work URL alone leaves the warning in place. Following
+/// the site's link is both the correct request and the user's stated consent for
+/// this run.
+fn adult_continue_url(document: &Html, base: &Url) -> Option<String> {
+    let selector = Selector::parse("a[href*='view_adult=true']").ok()?;
+    let href = document
+        .select(&selector)
+        .find(|anchor| {
+            let text = anchor.text().collect::<String>().to_lowercase();
+            text.contains("continue") || text.contains("yes")
+        })
+        .or_else(|| document.select(&selector).next())
+        .and_then(|anchor| anchor.value().attr("href"))?;
+    base.join(href).ok().map(|url| url.to_string())
+}
+
 /// `dd.units` reads `3/3` or `10/30`, or just `12` for a single-chapter work.
 ///
 /// Returns the number posted and, when the source states one, the number
@@ -840,6 +885,21 @@ mod tests {
             urls.iter()
                 .all(|u| u.starts_with("https://squidgeworld.org/works/")),
             "every URL is absolute and on the source's own host: {urls:?}"
+        );
+    }
+
+    #[test]
+    fn the_adult_gate_continue_link_is_the_chapter_link() {
+        let html = r#"
+            <a href="/works/16567910?view_adult=true">a work-level link</a>
+            <a href="/works/16567910/chapters/38820527?view_adult=true">Yes, Continue</a>
+            <a href="/works/16567910">No, Go Back</a>
+        "#;
+        let document = Html::parse_document(html);
+        let base = Url::parse("https://archiveofourown.org/works/16567910").unwrap();
+        assert_eq!(
+            adult_continue_url(&document, &base).as_deref(),
+            Some("https://archiveofourown.org/works/16567910/chapters/38820527?view_adult=true")
         );
     }
 
