@@ -267,6 +267,32 @@ door is mounted inside the API nest: an unauthenticated
 `GET /api/v1/works/b70d8059-f8cf-4756-8922-667e95e9be60/suggestions` returns
 `401`, while the public work page returns `200`.
 
+## Status 2026-12-13 — QQ is no longer an anonymous wall
+
+The 403 on `threads/12504/` was a `You must be logged-in` page, not a bot wall.
+The QQ credential from `/personal/secrets/estate/darkhold.env` now drives a
+per-run XenForo login (`_xfToken` from `/login/`, POST to `/login/login`), and
+the same `SafeFetcher` client's cookie jar carries the session through the run.
+No cookie or auth header is stored.
+
+The first live QQ import succeeded: job `a7d3ffdb-1c64-42d3-adfe-8d9dfe2bf817`
+→ library item `fe838674-ae91-42c1-8fd6-7564c6c176dd` → work
+`1f407a1d-3ee9-40d2-a8a3-631e023ed655`, **22 units / 22 revisions / 84,655
+words / 457,768 characters**, all bodies non-empty. The thread stated 22
+threadmarks but the default list showed 21: category 4 (Apocrypha) held the
+last one. `read_threadmark_pages` now keeps asking while the stated count is
+unmet and merges every category named by the page's navigation.
+
+Requeuing the nine other failed QQ rows produced **9 completed works** (one row
+`an-unlikely-team-up-waifu-catalog-worm.23175` still returns
+`Questionable Questing rejected the supplied login`; retry after backoff). That
+is the first multi-work drain from a source that previously refused every
+request.
+
+Still open on this plan: `sv` rows selected by `backlog` expose no threadmark
+list (a selection/parser shape problem), AO3's 707 failed jobs, and the release
+build link. The deployed binary is `0.1.0+808b909c.dirty` (lean debug).
+
 
 
 

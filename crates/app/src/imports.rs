@@ -991,6 +991,29 @@ async fn resolve_credentials(
         .map_err(transient)?;
 
     if stored.is_empty() {
+        // An operator may provision a forum login in the service environment
+        // instead of the per-pseud vault. That is the only fallback, it is
+        // limited to Questionable Questing, and it is read here rather than in
+        // the adapter so the secret still never reaches a log line or a job
+        // payload. A reader's own stored credential always wins over it.
+        if capabilities.authentication != darkhold_scrapers::AuthKind::None {
+            let adapter_key = darkhold_scrapers::sources::adapter_key_for(&row.source_key);
+            if matches!(adapter_key, "qq" | "questionablequesting") {
+                if let (Ok(username), Ok(secret)) = (
+                    std::env::var("DARKHOLD_QQ_USERNAME"),
+                    std::env::var("DARKHOLD_QQ_PASSWORD"),
+                ) {
+                    if !username.trim().is_empty() && !secret.is_empty() {
+                        return Ok(CredentialOutcome::Ready(Box::new(Credentials {
+                            source_key: SourceKey::new(adapter_key.to_owned()),
+                            username,
+                            secret,
+                            adult_allowed: false,
+                        })));
+                    }
+                }
+            }
+        }
         return Ok(match capabilities.authentication {
             darkhold_scrapers::AuthKind::None => CredentialOutcome::NotNeeded,
             _ => CredentialOutcome::Missing,

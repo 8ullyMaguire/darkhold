@@ -432,6 +432,21 @@ impl XenForo {
         )
     }
 
+    /// One page of one of a thread's extra threadmark categories.
+    ///
+    /// XenForo's threadmark list defaults to category 1; categories such as
+    /// Apocrypha or Informational are separate lists, and the header's
+    /// `Threadmarks` total counts all of them. The default list is fetched by
+    /// [`Self::threadmarks_url`], and every other category named on that page is
+    /// merged in by [`Self::read_threadmark_pages`].
+    #[must_use]
+    pub fn threadmarks_category_url(&self, id: &str, page: usize, category: u32) -> String {
+        format!(
+            "{}/threads/{id}/threadmarks?per_page={PER_PAGE}&page={page}&threadmark_category={category}",
+            self.forum.origin()
+        )
+    }
+
     /// One chapter's address.
     ///
     /// The add-on serves the containing page with the post anchored; there is no
@@ -703,6 +718,35 @@ fn threadmark_items(document: &Html) -> Vec<ThreadmarkItem> {
         .collect()
 }
 
+/// Every threadmark category named on a list page, except the default one.
+///
+/// The page's own navigation carries links such as
+/// `?threadmark_category=4`; the header's total includes those categories but
+/// the default list renders only category 1. Reading the ids from the page is
+/// the only way to know which extra lists to merge without hard-coding one
+/// forum's category names.
+fn threadmark_categories(document: &Html) -> Vec<u32> {
+    let Ok(selector) = Selector::parse("a[href*='threadmark_category=']") else {
+        return Vec::new();
+    };
+    let mut categories = Vec::new();
+    for anchor in document.select(&selector) {
+        let Some(href) = anchor.value().attr("href") else {
+            continue;
+        };
+        let Some(raw) = href.split("threadmark_category=").nth(1) else {
+            continue;
+        };
+        let raw = raw.split('&').next().unwrap_or(raw);
+        if let Ok(category) = raw.parse::<u32>() {
+            if category > 1 && !categories.contains(&category) {
+                categories.push(category);
+            }
+        }
+    }
+    categories
+}
+
 /// The post id in a threadmark item's link.
 ///
 /// The recorded forums disagree about how they write it, and the difference is
@@ -934,11 +978,16 @@ impl XenForo {
     ) -> SourceResult<ThreadmarkPage> {
         let mut merged: Option<ThreadmarkPage> = None;
         let mut page = 1usize;
+        let mut page_one: Option<String> = None;
 
         loop {
             let response = fetch.get(&self.threadmarks_url(id, page)).await?;
+            if page == 1 {
+                page_one = Some(response.body.clone());
+            }
             let parsed = self.parse_threadmark_page(&response.body, id)?;
-            let page_is_short = parsed.units.is_empty() || parsed.units.len() < PER_PAGE;
+            let page_is_empty = parsed.units.is_empty();
+            let page_is_short = page_is_empty || parsed.units.len() < PER_PAGE;
 
             match merged.as_mut() {
                 Some(collected) => collected.append(parsed),
@@ -956,7 +1005,15 @@ impl XenForo {
             // Without a stated count — a thread whose header carries no
             // `Threadmarks` pair, which one recorded thread does — a short page
             // is the only end condition the site offers.
-            if page_is_short {
+            if page_is_short && stated.is_none() {
+                break;
+            }
+            // A page shorter than `per_page` is not proof that the list ended
+            // when the header states a larger total: XenForo clamps or filters
+            // the list (a thread with 22 marks answers page one with 21), so keep
+            // asking until the stated count is reached. An empty page is the
+            // real end.
+            if page_is_empty {
                 break;
             }
             page += 1;
@@ -967,7 +1024,41 @@ impl XenForo {
             }
         }
 
-        let marks = merged.unwrap_or_default();
+        let mut marks = merged.unwrap_or_default();
+
+        // The default list is category 1. A thread can also carry Apocrypha,
+        // Informational, or other categories, and the header's total includes
+        // them even though page one does not render them. Fetch each category
+        // the page names and append it, so the total check below compares the
+        // whole thread rather than one category against all of it.
+        let categories = page_one
+            .as_deref()
+            .map(|html| {
+                let document = Html::parse_document(html);
+                threadmark_categories(&document)
+            })
+            .unwrap_or_default();
+        for category in categories {
+            let mut category_page = 1usize;
+            loop {
+                let response = fetch
+                    .get(&self.threadmarks_category_url(id, category_page, category))
+                    .await?;
+                let parsed = self.parse_threadmark_page(&response.body, id)?;
+                let empty = parsed.units.is_empty();
+                let short = empty || parsed.units.len() < PER_PAGE;
+                marks.append(parsed);
+                if empty || short {
+                    break;
+                }
+                category_page += 1;
+                if category_page > MAX_LIST_PAGES {
+                    return Err(SourceError::Internal(format!(
+                        "xenforo thread {id} category {category} is still listing chapters after {MAX_LIST_PAGES} pages"
+                    )));
+                }
+            }
+        }
 
         // The check the module documentation is about.
         if let Some(stated) = marks.stated {
@@ -1034,7 +1125,13 @@ impl SourceAdapter for XenForo {
             // The chapter list states both the total and each chapter's date, so
             // "has this changed?" costs one request and compares two fields.
             incremental: true,
-            authentication: AuthKind::None,
+            authentication: match self.forum {
+                // Questionable Questing serves some threads only to a signed-in
+                // reader; the other XenForo hosts serve every reading page to an
+                // anonymous request.
+                Forum::QuestionableQuesting => AuthKind::Password,
+                _ => AuthKind::None,
+            },
             min_interval_millis: Some(self.forum.pacing_millis()),
         }
     }
@@ -1061,8 +1158,9 @@ impl SourceAdapter for XenForo {
         &self,
         fetch: &dyn Fetcher,
         url: &Url,
-        _creds: Option<&Credentials>,
+        creds: Option<&Credentials>,
     ) -> SourceResult<SourceWork> {
+        ensure_login(self.forum, fetch, creds).await?;
         // A post-only address names a post, not a thread. The site redirects it
         // to the containing thread page, and that page says which thread it is,
         // so the work is resolved by reading rather than by guessing.
@@ -1099,8 +1197,9 @@ impl SourceAdapter for XenForo {
         &self,
         fetch: &dyn Fetcher,
         work: &SourceWork,
-        _creds: Option<&Credentials>,
+        creds: Option<&Credentials>,
     ) -> SourceResult<Vec<SourceUnit>> {
+        ensure_login(self.forum, fetch, creds).await?;
         if work.units.is_empty() {
             return Err(SourceError::Parse(format!(
                 "xenforo thread {} lists no chapters",
@@ -1122,8 +1221,9 @@ impl SourceAdapter for XenForo {
         fetch: &dyn Fetcher,
         work: &SourceWork,
         ordinal: u32,
-        _creds: Option<&Credentials>,
+        creds: Option<&Credentials>,
     ) -> SourceResult<SourceUnit> {
+        ensure_login(self.forum, fetch, creds).await?;
         let entry = work
             .units
             .iter()
@@ -1190,10 +1290,91 @@ impl SourceAdapter for XenForo {
     }
 }
 
+/// Sign in when this forum needs it and a credential was supplied.
+///
+/// XenForo keeps the session in cookies. `SafeFetcher`'s transport has a cookie
+/// store and reuses one client per host, so the login POST and every later
+/// thread request share the same jar. Nothing is persisted: the cookies live
+/// only for this import run. The token is the form's CSRF field, read from the
+/// login page rather than guessed.
+async fn ensure_login(
+    forum: Forum,
+    fetch: &dyn Fetcher,
+    creds: Option<&Credentials>,
+) -> SourceResult<()> {
+    if forum != Forum::QuestionableQuesting {
+        return Ok(());
+    }
+    let Some(creds) = creds else {
+        return Ok(());
+    };
+    if creds.username.trim().is_empty() || creds.secret.is_empty() {
+        return Ok(());
+    }
+    let origin = forum.origin();
+    let login_page = fetch.get(&format!("{origin}/login/")).await?;
+    let token = {
+        let document = Html::parse_document(&login_page.body);
+        let selector = Selector::parse("input[name=\"_xfToken\"]")
+            .map_err(|error| SourceError::Internal(format!("login selector: {error}")))?;
+        document
+            .select(&selector)
+            .find_map(|element| element.value().attr("value").map(str::to_owned))
+    }
+    .ok_or_else(|| {
+        SourceError::AuthRequired(
+            "the Questionable Questing login page carries no _xfToken".to_owned(),
+        )
+    })?;
+    let response = fetch
+        .post_form(
+            &format!("{origin}/login/login"),
+            &[
+                ("login", creds.username.as_str()),
+                ("password", creds.secret.as_str()),
+                ("_xfToken", token.as_str()),
+                ("_xfRedirect", "/"),
+            ],
+        )
+        .await?;
+    // A successful XenForo login redirects to the board index and renders
+    // `data-logged-in="true"`. The two strings below are the failure pages that
+    // matter: a rejected password and a session that did not stick.
+    if response.body.contains("You must be logged-in")
+        || response.body.contains("Incorrect password")
+        || !response.body.contains("data-logged-in=\"true\"")
+    {
+        return Err(SourceError::AuthRequired(
+            "Questionable Questing rejected the supplied login".to_owned(),
+        ));
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use time::macros::datetime;
+
+    #[test]
+    fn extra_threadmark_categories_are_read_from_the_links() {
+        let html = r#"
+            <a href="/threads/12504/threadmarks?threadmark_category=1">Threadmarks</a>
+            <a href="/threads/12504/threadmarks?threadmark_category=4&amp;page=1">Apocrypha</a>
+            <a href="/threads/12504/threadmarks?threadmark_category=4&amp;page=2">Apocrypha 2</a>
+            <a href="/threads/12504/threadmarks?threadmark_category=all">All</a>
+        "#;
+        let document = Html::parse_document(html);
+        assert_eq!(threadmark_categories(&document), vec![4]);
+    }
+
+    #[test]
+    fn only_questionable_questing_asks_for_a_password() {
+        let qq = XenForo::new(Forum::QuestionableQuesting);
+        let sb = XenForo::new(Forum::SpaceBattles);
+        assert_eq!(qq.capabilities().authentication, AuthKind::Password);
+        assert_eq!(sb.capabilities().authentication, AuthKind::None);
+    }
 
     #[test]
     fn every_address_a_thread_has_names_the_same_thread() {
@@ -1316,11 +1497,11 @@ mod tests {
         let mut keys: Vec<&str> = Forum::all().iter().map(|forum| forum.key()).collect();
         keys.sort_unstable();
         keys.dedup();
-        assert_eq!(keys.len(), 3);
+        assert_eq!(keys.len(), Forum::all().len());
         let mut hosts: Vec<&str> = Forum::all().iter().map(|forum| forum.host()).collect();
         hosts.sort_unstable();
         hosts.dedup();
-        assert_eq!(hosts.len(), 3);
+        assert_eq!(hosts.len(), Forum::all().len());
 
         // And an address built by one is not claimed by another.
         let sb = XenForo::spacebattles();
