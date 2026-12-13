@@ -56,6 +56,7 @@ def epub_metadata(path: Path) -> dict:
     title = ""
     author = ""
     description = ""
+    subjects: list[str] = []
     language = "en"
     try:
         with zipfile.ZipFile(path) as archive:
@@ -66,6 +67,11 @@ def epub_metadata(path: Path) -> dict:
                 title = (opf.findtext(".//dc:title", default="", namespaces=DC_NS) or "").strip()
                 author = (opf.findtext(".//dc:creator", default="", namespaces=DC_NS) or "").strip()
                 description = (opf.findtext(".//dc:description", default="", namespaces=DC_NS) or "").strip()
+                subjects = [
+                    (node.text or "").strip()
+                    for node in opf.findall(".//dc:subject", DC_NS)
+                    if (node.text or "").strip()
+                ]
                 language = (opf.findtext(".//dc:language", default="", namespaces=DC_NS) or "en").strip()
     except (KeyError, OSError, ValueError, zipfile.BadZipFile):
         pass
@@ -82,6 +88,7 @@ def epub_metadata(path: Path) -> dict:
         "title": title or path.stem,
         "author": author,
         "description": description,
+        "subject_tags": subjects,
         "langcode": language or "en",
         "storyId": unquote(path.stem).rsplit("-", 1)[-1],
         "storyUrl": str(path),
