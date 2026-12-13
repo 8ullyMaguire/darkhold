@@ -12,6 +12,7 @@ or in the JSON output.
 from __future__ import annotations
 
 import argparse
+import html
 import json
 import os
 import posixpath
@@ -42,7 +43,7 @@ def as_list(value) -> list[str]:
     seen: set[str] = set()
     result: list[str] = []
     for item in raw:
-        label = " ".join(item.split())
+        label = " ".join(html.unescape(item).split())
         if not label:
             continue
         key = label.casefold()
@@ -51,6 +52,15 @@ def as_list(value) -> list[str]:
         seen.add(key)
         result.append(label)
     return result
+
+
+def comma_list(value) -> list[str]:
+    """Split FanFicFare's comma-joined fields, which are not JSON lists."""
+    if value is None:
+        return []
+    if isinstance(value, (list, tuple)):
+        return as_list(value)
+    return as_list(str(value).split(","))
 
 
 def plain(value) -> str:
@@ -254,6 +264,18 @@ def build_bundle(url: str, metadata: dict, chapters: list[dict]) -> dict:
     word_count = int(re.sub(r"[^0-9]", "", str(metadata.get("numWords") or "0")) or 0)
     if word_count <= 0:
         word_count = count_words(chapters)
+    tag_values: list[str] = []
+    for key in ("tags", "subject_tags", "fandoms", "freeformtags", "genre", "category"):
+        tag_values.extend(as_list(metadata.get(key)))
+    tags = as_list(tag_values)
+    # FanFicFare's subject_tags also carries the work's status and last-update
+    # labels; those are not tags.
+    tags = [
+        tag for tag in tags
+        if not tag.casefold().startswith(("last update", "in-progress", "complete", "hiatus"))
+    ]
+    characters = comma_list(metadata.get("characters"))
+    relationships = comma_list(metadata.get("relationships") or metadata.get("ships"))
     return {
         "source_url": metadata.get("storyUrl") or url,
         "story_id": story_id(url, metadata),
@@ -261,14 +283,14 @@ def build_bundle(url: str, metadata: dict, chapters: list[dict]) -> dict:
         "author": author,
         "author_url": metadata.get("authorUrl"),
         "summary": plain(metadata.get("description")),
-        "language": metadata.get("language") or "en",
+        "language": metadata.get("langcode") or metadata.get("language") or "en",
         "word_count": word_count or None,
         "status": normalize_status(metadata.get("status")),
         "rating": plain(metadata.get("rating")),
-        "warnings": as_list(metadata.get("warnings")),
-        "tags": as_list(metadata.get("tags")),
-        "characters": as_list(metadata.get("characters")),
-        "relationships": as_list(metadata.get("relationships")),
+        "warnings": comma_list(metadata.get("warnings")),
+        "tags": tags,
+        "characters": characters,
+        "relationships": relationships,
         "published_at": normalize_date(metadata.get("datePublished")),
         "updated_at": normalize_date(metadata.get("dateUpdated")),
         "chapters": chapters,

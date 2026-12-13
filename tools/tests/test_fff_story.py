@@ -93,6 +93,23 @@ class BundleTests(unittest.TestCase):
         self.assertEqual([c["title"] for c in bundle["chapters"]], ["One"])
         self.assertEqual(bundle["word_count"], 2)
 
+    def test_ao3_subject_tags_and_ships_are_split(self) -> None:
+        bundle = fff_story.build_bundle(
+            "https://archiveofourown.org/works/1",
+            {
+                "title": "Story",
+                "author": "Author",
+                "subject_tags": ["Fluff", "In-Progress", "Last Update: 2024/08"],
+                "characters": "A, B",
+                "ships": "A/B, C & D",
+                "warnings": "No Archive Warnings Apply",
+            },
+            [{"title": "One", "html": "<p>body</p>"}],
+        )
+        self.assertEqual(bundle["tags"], ["Fluff"])
+        self.assertEqual(bundle["characters"], ["A", "B"])
+        self.assertEqual(bundle["relationships"], ["A/B", "C & D"])
+
 
 if __name__ == "__main__":
     unittest.main()
