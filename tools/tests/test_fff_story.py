@@ -99,16 +99,29 @@ class BundleTests(unittest.TestCase):
             {
                 "title": "Story",
                 "author": "Author",
-                "subject_tags": ["Fluff", "In-Progress", "Last Update: 2024/08"],
+                "subject_tags": ["Fluff, Angst", "In-Progress", "Last Update: 2024/08"],
                 "characters": "A, B",
                 "ships": "A/B, C & D",
                 "warnings": "No Archive Warnings Apply",
             },
             [{"title": "One", "html": "<p>body</p>"}],
         )
-        self.assertEqual(bundle["tags"], ["Fluff"])
+        self.assertEqual(bundle["tags"], ["Fluff", "Angst"])
         self.assertEqual(bundle["characters"], ["A", "B"])
         self.assertEqual(bundle["relationships"], ["A/B", "C & D"])
+
+
+    def test_a_stored_epub_path_is_read_without_a_network(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "My_Story_by_An_Author-abc123.epub"
+            make_epub(path)
+            resolved = fff_story.resolve_local_epub(str(path))
+            self.assertEqual(resolved, path)
+            metadata = fff_story.epub_metadata(path)
+            self.assertEqual(metadata["title"], "My Story")
+            self.assertEqual(metadata["author"], "An Author")
+            chapters = fff_story.open_epub(path)
+        self.assertEqual(len(chapters), 2)
 
 
 if __name__ == "__main__":

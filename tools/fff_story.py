@@ -30,6 +30,63 @@ from bs4 import BeautifulSoup
 
 CONTAINER_NS = {"c": "urn:oasis:names:tc:opendocument:xmlns:container"}
 OPF_NS = {"opf": "http://www.idpf.org/2007/opf"}
+DC_NS = {"dc": "http://purl.org/dc/elements/1.1/"}
+LOCAL_PREFIXES = (
+    ("/home/alvaro/mnt/thinkcentre/media/", "/media/"),
+)
+
+
+def resolve_local_epub(url: str) -> Path | None:
+    """Resolve a stored EPUB path without treating an HTTP URL as a file."""
+    if url.startswith(("http://", "https://")):
+        return None
+    raw = url[7:] if url.startswith("file://") else url
+    candidates = [Path(unquote(raw))]
+    for old, new in LOCAL_PREFIXES:
+        if raw.startswith(old):
+            candidates.append(Path(new + raw[len(old):]))
+    for candidate in candidates:
+        if candidate.suffix.lower() == ".epub" and candidate.is_file():
+            return candidate
+    return None
+
+
+def epub_metadata(path: Path) -> dict:
+    """Read the OPF bibliographic fields, with a filename fallback."""
+    title = ""
+    author = ""
+    description = ""
+    language = "en"
+    try:
+        with zipfile.ZipFile(path) as archive:
+            container = ET.fromstring(archive.read("META-INF/container.xml"))
+            rootfile = container.find(".//c:rootfile", CONTAINER_NS)
+            if rootfile is not None:
+                opf = ET.fromstring(archive.read(rootfile.attrib["full-path"]))
+                title = (opf.findtext(".//dc:title", default="", namespaces=DC_NS) or "").strip()
+                author = (opf.findtext(".//dc:creator", default="", namespaces=DC_NS) or "").strip()
+                description = (opf.findtext(".//dc:description", default="", namespaces=DC_NS) or "").strip()
+                language = (opf.findtext(".//dc:language", default="", namespaces=DC_NS) or "en").strip()
+    except (KeyError, OSError, ValueError, zipfile.BadZipFile):
+        pass
+    if not title:
+        stem = unquote(path.stem)
+        stem = stem.rsplit("-", 1)[0]
+        if "_by_" in stem:
+            title, author = stem.split("_by_", 1)
+            author = author.replace("_", " ")
+            title = title.replace("_", " ")
+        else:
+            title = stem.replace("_", " ")
+    return {
+        "title": title or path.stem,
+        "author": author,
+        "description": description,
+        "langcode": language or "en",
+        "storyId": unquote(path.stem).rsplit("-", 1)[-1],
+        "storyUrl": str(path),
+    }
+
 
 
 def as_list(value) -> list[str]:
@@ -59,7 +116,10 @@ def comma_list(value) -> list[str]:
     if value is None:
         return []
     if isinstance(value, (list, tuple)):
-        return as_list(value)
+        raw: list[str] = []
+        for item in value:
+            raw.extend(str(item).split(","))
+        return as_list(raw)
     return as_list(str(value).split(","))
 
 
@@ -188,6 +248,17 @@ def run_fff(
     solver_url: str | None,
     config_path: str | None,
 ) -> tuple[Path, dict, list[dict]]:
+    local = resolve_local_epub(url)
+    if local is not None:
+        metadata = epub_metadata(local)
+        chapters = open_epub(local)
+        if not chapters:
+            raise RuntimeError(f"the EPUB contains no readable chapters: {local}")
+        metadata.update(metadata_from_intro(chapters[0].get("html", "")))
+        if metadata.get("numWords"):
+            metadata["numWords"] = metadata["numWords"].replace(",", "")
+        return local, metadata, chapters
+
     with tempfile.TemporaryDirectory(prefix="darkhold-fff-") as td:
         tmp = Path(td)
         command = [
@@ -235,18 +306,52 @@ def run_fff(
 
 
 def strip_title_page(chapters: list[dict], title: str, author: str) -> list[dict]:
-    """Drop FFF's generated title/metadata page.
-
-    The EPUB producer puts a page containing ``<b>Summary:</b>`` and
-    ``<b>Published:</b>`` before the first real chapter. Importing it would add
-    a unit whose body is the story blurb, not the story.
-    """
+    """Drop FanFicFare/FicHub's generated metadata page."""
     if not chapters:
         return chapters
     first = chapters[0]["html"]
-    if "<b>Summary:</b>" in first and "<b>Published:</b>" in first:
+    text = plain(first)
+    has_marker = "<b>Summary:</b>" in first and "<b>Published:</b>" in first
+    has_export_marker = (
+        "Exported with the assistance" in text or "Original source:" in text
+    )
+    has_byline = "<b>By:" in first and "Status:" in text and "Chapters:" in text
+    if has_marker or has_export_marker or has_byline:
         return chapters[1:]
     return chapters
+
+
+def metadata_from_intro(html_text: str) -> dict:
+    """Read the source URL and status that FicHub puts on an intro page."""
+    result: dict = {}
+    if not html_text:
+        return result
+    soup = BeautifulSoup(html_text, "html.parser")
+    for anchor in soup.find_all("a", href=True):
+        href = anchor["href"].strip()
+        if href.startswith(("http://", "https://")) and "fichub.net" not in href:
+            result["storyUrl"] = href
+            break
+    text = plain(html_text)
+    for key, pattern in (
+        ("status", r"Status:\s*([^\n]+)"),
+        ("datePublished", r"Published:\s*([^\n]+)"),
+        ("dateUpdated", r"Updated:\s*([^\n]+)"),
+        ("numWords", r"Words:\s*([0-9,]+)"),
+    ):
+        match = re.search(pattern, text, re.IGNORECASE)
+        if match:
+            result[key] = match.group(1).strip()
+    for bold in soup.find_all("b"):
+        label = bold.get_text(" ", strip=True)
+        if label.lower().startswith("by:"):
+            result["author"] = label[3:].strip()
+            break
+    if not result.get("author"):
+        byline = re.search(r"By:\s*([^\n<]+)", text)
+        if byline:
+            result["author"] = byline.group(1).strip()
+    return result
 
 
 def count_words(chapters: list[dict]) -> int:
@@ -266,7 +371,7 @@ def build_bundle(url: str, metadata: dict, chapters: list[dict]) -> dict:
         word_count = count_words(chapters)
     tag_values: list[str] = []
     for key in ("tags", "subject_tags", "fandoms", "freeformtags", "genre", "category"):
-        tag_values.extend(as_list(metadata.get(key)))
+        tag_values.extend(comma_list(metadata.get(key)))
     tags = as_list(tag_values)
     # FanFicFare's subject_tags also carries the work's status and last-update
     # labels; those are not tags.
