@@ -293,6 +293,19 @@ Still open on this plan: `sv` rows selected by `backlog` expose no threadmark
 list (a selection/parser shape problem), AO3's 707 failed jobs, and the release
 build link. The deployed binary is `0.1.0+808b909c.dirty` (lean debug).
 
+## Status 2026-12-13 — AO3's adult gate and the plain transport
+
+The AO3 failures split into two causes. A non-gated work (`92356871`) now
+imports through the app as work `54bf59cf-9d51-4506-9f35-772fb58edc3e`
+("Vampiric Concerto", 5 units). An adult-gated work (`16567910`) reads in the
+live adapter test by following the interstitial's own `Yes, Continue` link
+("The Reality of Discipline", 11 chapters, 58,801 words), but the app path still
+reports `no title on the work page` for it; the difference is not yet
+explained. The adapter now declares `Wall::None` because the fingerprint
+transport received Cloudflare 525 for a work the plain transport reads. The
+remaining 706 failed AO3 rows are predominantly adult-gated and are not yet
+drained.
+
 
 
 
