@@ -302,9 +302,53 @@ live adapter test by following the interstitial's own `Yes, Continue` link
 ("The Reality of Discipline", 11 chapters, 58,801 words), but the app path still
 reports `no title on the work page` for it; the difference is not yet
 explained. The adapter now declares `Wall::None` because the fingerprint
-transport received Cloudflare 525 for a work the plain transport reads. The
-remaining 706 failed AO3 rows are predominantly adult-gated and are not yet
+transport received Cloudflare 525 for a work the plain transport reads. The remaining 706 failed AO3 rows are predominantly adult-gated and are not yet
 drained.
+
+## Status 2026-12-13 — FanFicFare bridge is live, local EPUBs included
+
+The bridge is now the fastest path into the catalogue. `tools/fff_story.py`
+runs FanFicFare 4.61.0 (or reads an EPUB the crawler already downloaded),
+emits one bundle per story, and `darkhold fff` writes works, units and
+revisions. Commits: `3e8fe6df`, `c2410839`, `8b2ba38c`, `beb23ede`,
+`7f8980b3`; the private-search gate is `7a923d1c`. The integration test is
+green: `fff_import-128e80d4c765e962` reports `1 passed; 0 failed` (24.63 s).
+
+Live proofs, all with the account/pseud pair from the backlog rows:
+
+```
+SB  1338059  -> work cec4234e-…, 12 units
+AO3 57024319 -> work 25099144-…, 9 units
+SB  1342404 / 1337495 -> 1 unit each (threadmark list is short)
+QQ  39359    -> work b134e977-…, 26 units
+AO3 57864763 -> work 78754…, tags applied; new node path now upserts
+```
+
+The importer now reads the `subject_tags`, comma-splits every tag, and uses
+`ensure_node_from_signal` so a second work that reuses a tag no longer fails
+with `duplicate key value violates unique constraint "canonical_entities_kind_norm"`.
+It skips the pre-work `library_items` upsert for a row it already selected,
+removing the 290 s lock wait behind the source syncer. Stored crawler EPUBs are
+read directly (the QQ `epub_flat` directory has 10,266 files); the FicHub intro
+page yields the original thread URL, status and word count, and the intro is
+dropped before the first unit.
+
+Database after the first live drain (2026-12-13 22:0x):
+
+```
+works=60,648  units=136,447  work_tags=451,333
+library_items=144,506  no_work_items=84,372
+works with tags=33,322  works without tags=27,398
+```
+
+The private-instance search leak is fixed in source: `/api/v1/search` and
+`/users/search` now call the same estate-operator decision as the admin doors
+(`7a923d1c`). It still needs a release build and a live anonymous probe.
+
+Still open: finish the local QQ drain (small files first, batches of 200),
+backfill the remaining per-work tags from the crawler JSONL, release-build and
+restart `darkhold.service`, prove anonymous `/api/v1/search` returns 403, then
+remove the nginx maintenance page only when the tag coverage gate is met.
 
 
 
