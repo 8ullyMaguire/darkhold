@@ -209,7 +209,7 @@ async fn load_backlog(
           WHERE work_id IS NULL AND source_url <> ''
             AND (? IS NULL OR source_key = ?)
           ORDER BY created_at ASC LIMIT ?",
-        "SELECT id, account_id, source_key, source_work_key, source_url
+        "SELECT id::text, account_id::text, source_key, source_work_key, source_url
            FROM library_items
           WHERE work_id IS NULL AND source_url <> ''
             AND ($1::text IS NULL OR source_key = $1)
@@ -252,7 +252,7 @@ async fn first_pseud_for(db: &Database, account_id: &str) -> Result<String> {
         "SELECT id FROM pseuds
           WHERE account_id = ? AND deleted_at IS NULL
           ORDER BY created_at ASC LIMIT 1",
-        "SELECT id FROM pseuds
+        "SELECT id::text FROM pseuds
           WHERE account_id = $1::uuid AND deleted_at IS NULL
           ORDER BY created_at ASC LIMIT 1",
     );
@@ -271,6 +271,49 @@ async fn first_pseud_for(db: &Database, account_id: &str) -> Result<String> {
         }
     };
     id.ok_or_else(|| anyhow::anyhow!("account {account_id} has no pseud to own an import"))
+}
+
+fn source_pseud(source_key: &str) -> Option<&'static str> {
+    match source_key {
+        "sb" | "spacebattles" => Some("src-spacebattles"),
+        "sv" | "sufficientvelocity" => Some("src-sufficientvelocity"),
+        "qq" | "questionablequesting" => Some("src-questionablequesting"),
+        _ => None,
+    }
+}
+
+async fn pseud_for_source(db: &Database, account_id: &str, source_key: &str) -> Result<String> {
+    let Some(handle) = source_pseud(source_key) else {
+        return first_pseud_for(db, account_id).await;
+    };
+    let sql = db.sql(
+        "SELECT id FROM pseuds
+          WHERE account_id = ? AND handle = ? AND deleted_at IS NULL
+          LIMIT 1",
+        "SELECT id::text FROM pseuds
+          WHERE account_id = $1::uuid AND handle = $2 AND deleted_at IS NULL
+          LIMIT 1",
+    );
+    let id: Option<String> = match db.backend() {
+        Backend::Sqlite => {
+            sqlx::query_scalar(&sql)
+                .bind(account_id)
+                .bind(handle)
+                .fetch_optional(db.sqlite_pool().expect("sqlite handle"))
+                .await?
+        }
+        Backend::Postgres => {
+            sqlx::query_scalar(&sql)
+                .bind(account_id)
+                .bind(handle)
+                .fetch_optional(db.postgres_pool().expect("postgres handle"))
+                .await?
+        }
+    };
+    match id {
+        Some(id) => Ok(id),
+        None => first_pseud_for(db, account_id).await,
+    }
 }
 
 /// Write one bundle as a work, its units and revisions.
@@ -349,16 +392,25 @@ pub async fn import_one(
         })
         .to_string(),
     };
-    let item = imports::upsert_library_item(
-        db,
-        &target.account_id,
-        &target.source_key,
-        &target.source_work_key,
-        &input,
-    )
-    .await?;
+    // Backlog rows already exist and are often being updated by the source
+    // syncer. Upserting them here would wait behind that syncer's row lock for
+    // minutes before we even create the work. Use the row we selected; only a
+    // URL import (which has no row yet) needs the upsert.
+    let item_id = if target.library_item_id.is_empty() {
+        imports::upsert_library_item(
+            db,
+            &target.account_id,
+            &target.source_key,
+            &target.source_work_key,
+            &input,
+        )
+        .await?
+        .id
+    } else {
+        target.library_item_id.clone()
+    };
 
-    let account = AccountId::from_str(&item.account_id)
+    let account = AccountId::from_str(&target.account_id)
         .map_err(|error| anyhow::anyhow!("import account is not an id: {error}"))?;
     let title = if bundle.title.trim().is_empty() {
         "Untitled import"
@@ -388,7 +440,7 @@ pub async fn import_one(
         units += 1;
     }
 
-    imports::set_library_item_work(db, &item.id, &work.id.to_string()).await?;
+    imports::set_library_item_work(db, &item_id, &work.id.to_string()).await?;
 
     let mut tags = 0usize;
     let mut seen = std::collections::HashSet::new();
@@ -397,7 +449,7 @@ pub async fn import_one(
         if label.is_empty() || label.len() > 100 || !seen.insert(label.to_lowercase()) {
             continue;
         }
-        match taxonomy::create_node(db, "tag", label).await {
+        match taxonomy::ensure_node_from_signal(db, "tag", label).await {
             Ok(node) => {
                 match taxonomy::tag_work(
                     db,
@@ -520,7 +572,7 @@ pub async fn run_cli(db: &Database, config: &Config, args: &FffArgs) -> Result<F
             Some(value) => PseudId::from_str(value)
                 .map_err(|error| anyhow::anyhow!("--pseud is not a pseud id: {error}"))?,
             None => {
-                let id = first_pseud_for(db, &target.account_id).await?;
+                let id = pseud_for_source(db, &target.account_id, &target.source_key).await?;
                 PseudId::from_str(&id)
                     .map_err(|error| anyhow::anyhow!("pseud row is not a pseud id: {error}"))?
             }
