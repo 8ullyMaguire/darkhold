@@ -343,16 +343,14 @@ works with tags=33,623  works without tags=28,952
 
 The private-instance search leak is fixed in source: `/api/v1/search` and
 `/users/search` now call the same estate-operator decision as the admin doors
-(`7a923d1c`). The debug binary from that commit ran on `127.0.0.1:8083` and
-answered an anonymous `/api/v1/search?q=pensilia` with `403 ACCESS_DENIED`
-while `/api/v1/meta` reported `instance_mode: private`; the release build is
-the remaining deployment step.
+(`7a923d1c`). The release build from that commit is now running as
+`darkhold.service` on `127.0.0.1:8081`; an anonymous `/api/v1/search?q=pensilia`
+returns `403 ACCESS_DENIED` while `/api/v1/meta` reports `instance_mode:
+private` (the debug build on port 8083 showed the same result).
 
 Still open: finish the local QQ drain (small files first, batches of 200),
-backfill the remaining per-work tags from the crawler JSONL, finish the
-release build, restart `darkhold.service`, prove an anonymous `/api/v1/search`
-returns 403 on the release binary, then remove the nginx maintenance page only
-when the tag coverage gate is met.
+backfill the remaining per-work tags from the crawler JSONL, then remove the
+nginx maintenance page only when the tag coverage gate is met.
 
 
 
