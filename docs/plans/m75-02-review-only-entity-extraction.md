@@ -210,3 +210,38 @@ No code path calls this from the extraction handler.
 - Do not start until M75-01's live import proof exists.
 - Do not enable the provider in live config without an owner `clarify` and a quoted cost.
 - Do not write locations, composite scores, or public tags.
+
+## Status 2026-12-13
+
+Landed and tested:
+
+- `crates/domain/src/ai_entities.rs` — 9 tests pass (chunk overlap/UTF-8, schema
+  validation, duplicate collapse, support counts, tier mapping).
+- `migrations/postgres/0222_ai_entity_proposals.sql` + SQLite mirror — applied
+  to live PostgreSQL at 2026-12-12 21:17 UTC.
+- `crates/db/src/entity_proposals.rs` — 7 tests pass, including
+  `work_text_is_every_live_units_current_revision_in_order` and
+  `relationship_is_written_only_by_acceptance`.
+- `crates/app/src/entity_extract.rs` — 6 tests pass: malformed, unknown
+  vocabulary, outage, no consent, overlap, duplicate collapse.
+- `crates/domain/src/ai.rs` — 7 tests pass; `MetadataSuggestions` is a
+  private-text task, so extraction requires both consents.
+- `crates/app/src/entity_backfill.rs` — the only writer from a run; writes
+  suggested tags and proposals, never accepts.
+- `crates/app/src/routes/suggestions.rs` — list, accept/reject one, explicit-id
+  bulk accept, tag accept/reject, and `POST .../suggestions/extract`. The
+  extract route is disabled unless `DARKHOLD_AI_BASE_URL`,
+  `DARKHOLD_AI_MODEL` and `DARKHOLD_AI_PRIVATE_TEXT_CONSENT=1` are set.
+- Live: build `0.1.0+4cdb1e6e`; unauthenticated extract returns 401.
+
+Not done:
+
+- No live provider run: the three environment variables are not set, by the
+  owner's "disabled without configuration" rule. No cost has been quoted.
+- No advanced-search filter by character or relationship. The search route
+  still has no such parameter; a `work_characters`/`work_relationships` filter
+  is a separate search-language change.
+- `OpenAiCompatible::extract`'s four adapter tests compiled but did not run:
+  the app test link stalls in `folio_wait_bit_common` under host swap.
+- The CLI backfill in the file list was replaced by the owner-only HTTP run
+  route; no batch backfill over many works exists yet.
