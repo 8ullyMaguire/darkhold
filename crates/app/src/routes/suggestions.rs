@@ -17,9 +17,14 @@ use axum::{Json, Router};
 use serde::Deserialize;
 use serde_json::{json, Value};
 
+use darkhold_domain::ai::AiConsent;
 use darkhold_domain::AppError;
 
+use crate::ai::http::AiHttp;
+use crate::ai::OpenAiCompatible;
 use crate::auth::RequireSession;
+use crate::entity_backfill;
+use crate::entity_extract::ExtractionConfig;
 use crate::http::{ApiError, ApiResult};
 use crate::state::AppState;
 
@@ -27,6 +32,7 @@ use crate::state::AppState;
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/works/{id}/suggestions", get(list))
+        .route("/works/{id}/suggestions/extract", post(extract))
         .route(
             "/works/{id}/suggestions/{proposal_id}/accept",
             post(accept_one),
@@ -72,6 +78,65 @@ fn proposal_json(proposal: &darkhold_db::entity_proposals::EntityProposal) -> Va
         "state": &proposal.state,
         "created_at": &proposal.created_at,
     })
+}
+
+/// Run extraction once and write suggestions, but never accept them.
+///
+/// Disabled without configuration: `DARKHOLD_AI_BASE_URL` and
+/// `DARKHOLD_AI_MODEL` must both be set, and
+/// `DARKHOLD_AI_PRIVATE_TEXT_CONSENT=1` is the operator's explicit §23.7
+/// consent. The provider is constructed with private text allowed only after
+/// that check, and the run writes nothing authoritative.
+async fn extract(
+    State(state): State<AppState>,
+    session: RequireSession,
+    Path(work_id): Path<String>,
+) -> ApiResult<Json<Value>> {
+    let account = session.0.account_id.to_string();
+    require_owner(&state, &work_id, &account).await?;
+
+    let base = std::env::var("DARKHOLD_AI_BASE_URL")
+        .ok()
+        .filter(|value| !value.trim().is_empty());
+    let model = std::env::var("DARKHOLD_AI_MODEL")
+        .ok()
+        .filter(|value| !value.trim().is_empty());
+    let (Some(base), Some(model)) = (base, model) else {
+        return Err(ApiError(AppError::SourceUnavailable {
+            domain: "local AI extraction is not configured".to_owned(),
+        }));
+    };
+    let consented = std::env::var("DARKHOLD_AI_PRIVATE_TEXT_CONSENT")
+        .map(|value| value == "1" || value.eq_ignore_ascii_case("true"))
+        .unwrap_or(false);
+    if !consented {
+        return Err(ApiError(AppError::SourceUnavailable {
+            domain: "local AI extraction has no private-text consent".to_owned(),
+        }));
+    }
+
+    let http = AiHttp::new(&base).allow_private_text(true);
+    let provider = OpenAiCompatible::with_http(http, &model, "operator-configured local provider");
+    let report = entity_backfill::suggest_work(
+        state.db(),
+        &provider,
+        &AiConsent::private_text(true, true),
+        &work_id,
+        ExtractionConfig::default(),
+    )
+    .await
+    .map_err(|error| ApiError(AppError::Internal(error)))?;
+
+    Ok(Json(json!({
+        "work_id": work_id,
+        "chunks": report.chunk_count,
+        "abstentions": report.abstentions.len(),
+        "tags": report.aggregated.tags.len(),
+        "characters": report.aggregated.characters.len(),
+        "relationships": report.aggregated.relationships.len(),
+        "model": report.model,
+        "prompt_version": report.prompt_version,
+    })))
 }
 
 /// List the work's pending proposals and suggested tags.

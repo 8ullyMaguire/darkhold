@@ -8,7 +8,7 @@
 
 use darkhold_db::entity_proposals::{
     accept_entity_proposal, accept_tag, get, insert_suggestions, list_for_work,
-    reject_entity_proposal, reject_tag, suggest_tag, ProposalInput,
+    reject_entity_proposal, reject_tag, suggest_tag, work_text, ProposalInput,
 };
 use darkhold_db::{taxonomy, Database};
 
@@ -338,5 +338,57 @@ async fn rejecting_a_tag_leaves_a_rejected_row_not_a_deleted_one() {
         }
     };
     assert_eq!(status, "rejected");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[tokio::test]
+async fn work_text_is_every_live_units_current_revision_in_order() {
+    let (db, dir) = database("work_text").await;
+    let (_, work) = fixture(&db).await;
+    let pseud: String = match db.backend() {
+        darkhold_db::Backend::Sqlite => {
+            sqlx::query_scalar("SELECT owner_pseud_id FROM works WHERE id = ?")
+                .bind(&work)
+                .fetch_one(db.sqlite_pool().expect("sqlite"))
+                .await
+                .expect("pseud")
+        }
+        darkhold_db::Backend::Postgres => {
+            sqlx::query_scalar("SELECT owner_pseud_id::text FROM works WHERE id = ::uuid")
+                .bind(&work)
+                .fetch_one(db.postgres_pool().expect("postgres"))
+                .await
+                .expect("pseud")
+        }
+    };
+    for (order, label) in [(10_i64, "First"), (20_i64, "Second")] {
+        let revision = uuid::Uuid::new_v4().to_string();
+        let unit = uuid::Uuid::new_v4().to_string();
+        execute(
+            &db,
+            &format!(
+                "INSERT INTO units (id, work_id, order_key, title, created_at, updated_at, version) VALUES ('{unit}', '{work}', {order}, '{label}', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z', 1)"
+            ),
+        )
+        .await
+        .expect("unit");
+        execute(
+            &db,
+            &format!(
+                "INSERT INTO revisions (id, unit_id, revision_number, document_json, sanitized_html, plain_text, word_count, created_by_pseud_id, created_at) VALUES ('{revision}', '{unit}', 1, '{{}}', '<p>{label}</p>', '{label} body', 2, '{pseud}', '2026-01-01T00:00:00Z')"
+            ),
+        )
+        .await
+        .expect("revision");
+        execute(
+            &db,
+            &format!("UPDATE units SET current_revision_id = '{revision}' WHERE id = '{unit}'"),
+        )
+        .await
+        .expect("point at revision");
+    }
+
+    let text = work_text(&db, &work).await.expect("work text");
+    assert_eq!(text, "First body\n\nSecond body");
     let _ = std::fs::remove_dir_all(dir);
 }

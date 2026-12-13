@@ -23,6 +23,7 @@ pub mod derivative;
 pub mod discovery_embedding;
 pub mod doctor;
 pub mod embeddings_provider;
+pub mod entity_backfill;
 pub mod entity_extract;
 pub mod estate_search;
 pub mod exports;

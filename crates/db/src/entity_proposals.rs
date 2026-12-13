@@ -464,6 +464,43 @@ async fn mark_reviewed(
     Ok(())
 }
 
+/// The text an extraction run may read: every live unit's current revision,
+/// in reading order.
+///
+/// **This is author text.** It is returned only to a caller that has already
+/// passed the private-text consent check; the store does not decide consent.
+pub async fn work_text(db: &Database, work_id: &str) -> Result<String> {
+    let sql = db.sql(
+        "SELECT r.plain_text FROM units u \
+         JOIN revisions r ON r.id = u.current_revision_id \
+         WHERE u.work_id = ? AND u.deleted_at IS NULL \
+         ORDER BY u.order_key, u.id",
+        "SELECT r.plain_text FROM units u \
+         JOIN revisions r ON r.id = u.current_revision_id \
+         WHERE u.work_id = ?::uuid AND u.deleted_at IS NULL \
+         ORDER BY u.order_key, u.id",
+    );
+    let rows: Vec<(String,)> = match db.backend() {
+        Backend::Sqlite => {
+            sqlx::query_as(&sql)
+                .bind(work_id)
+                .fetch_all(db.sqlite_pool().expect("sqlite"))
+                .await?
+        }
+        Backend::Postgres => {
+            sqlx::query_as(&sql)
+                .bind(work_id)
+                .fetch_all(db.postgres_pool().expect("postgres"))
+                .await?
+        }
+    };
+    Ok(rows
+        .into_iter()
+        .map(|(text,)| text)
+        .collect::<Vec<_>>()
+        .join("\n\n"))
+}
+
 /// Find or create a canonical node without ever creating a duplicate.
 async fn ensure_node(db: &Database, kind: &str, canonical: &str) -> Result<String> {
     let norm = taxonomy::canonical_form(canonical);
