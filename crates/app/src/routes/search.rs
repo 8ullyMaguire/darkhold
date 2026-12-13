@@ -14,7 +14,24 @@ use darkhold_db::search::{
 use darkhold_db::search_history as db_history;
 use darkhold_db::settings as db_settings;
 use darkhold_domain::ids::WorkId;
+use darkhold_domain::AppError;
 use serde::Deserialize;
+
+/// A private instance answers search only to its operator. The catalogue is
+/// closed while the operator is importing; an anonymous search that returned
+/// rows would make `instance.mode = "private"` a label rather than a gate.
+fn private_search_denied(
+    state: &AppState,
+    session: Option<&crate::auth::SessionUser>,
+) -> Option<ApiError> {
+    if state.config().instance.mode != crate::config::InstanceMode::Private {
+        return None;
+    }
+    match session {
+        Some(user) if crate::routes::admin_scope::holds_estate_claim(state, user) => None,
+        _ => Some(ApiError(AppError::AccessDenied)),
+    }
+}
 
 pub fn router() -> Router<AppState> {
     Router::new()
@@ -53,9 +70,12 @@ pub fn router() -> Router<AppState> {
 /// purpose".
 async fn users_search(
     State(state): State<AppState>,
-    MaybeSession(_session): MaybeSession,
+    MaybeSession(session): MaybeSession,
     Query(params): Query<UserSearchQuery>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
+    if let Some(error) = private_search_denied(&state, session.as_ref()) {
+        return Err(error);
+    }
     let results =
         darkhold_db::search::search_users_ast(state.db(), &params.q, params.limit.clamp(1, 100))
             .await
@@ -359,6 +379,9 @@ async fn search(
     MaybeSession(session): MaybeSession,
     Query(params): Query<SearchQuery>,
 ) -> ApiResult<Json<serde_json::Value>> {
+    if let Some(error) = private_search_denied(&state, session.as_ref()) {
+        return Err(error);
+    }
     let viewer_id = session.as_ref().map(|s| s.account_id.to_string());
     // M47-04: load content filters for the viewer's pseud and exclude matching works.
     let filters = if let Some(ref session) = session {
