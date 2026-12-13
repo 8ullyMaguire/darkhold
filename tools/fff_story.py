@@ -1,0 +1,275 @@
+#!/usr/bin/env python3
+"""Download one story with FanFicFare and emit a Darkhold JSON bundle.
+
+The helper is the only component that touches FFF and EPUB internals. It writes
+one JSON object to stdout (or ``--out PATH``). The Rust importer consumes that
+object and writes the bodies through the database's own content functions.
+
+Credentials are read from ``DARKHOLD_FFF_USERNAME`` / ``DARKHOLD_FFF_PASSWORD``
+and written only to a mode-0600 temporary config; they are never placed in argv
+or in the JSON output.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import posixpath
+import re
+import subprocess
+import sys
+import tempfile
+import zipfile
+from datetime import datetime, timezone
+from pathlib import Path
+from urllib.parse import unquote, urlparse
+from xml.etree import ElementTree as ET
+
+from bs4 import BeautifulSoup
+
+CONTAINER_NS = {"c": "urn:oasis:names:tc:opendocument:xmlns:container"}
+OPF_NS = {"opf": "http://www.idpf.org/2007/opf"}
+
+
+def as_list(value) -> list[str]:
+    """Return a clean, case-insensitively de-duplicated list of labels."""
+    if value is None:
+        return []
+    if isinstance(value, (list, tuple)):
+        raw = [str(item) for item in value]
+    else:
+        raw = [str(value)]
+    seen: set[str] = set()
+    result: list[str] = []
+    for item in raw:
+        label = " ".join(item.split())
+        if not label:
+            continue
+        key = label.casefold()
+        if key in seen:
+            continue
+        seen.add(key)
+        result.append(label)
+    return result
+
+
+def plain(value) -> str:
+    if value is None:
+        return ""
+    return BeautifulSoup(str(value), "html.parser").get_text(" ", strip=True)
+
+
+def normalize_date(value) -> str | None:
+    if not value:
+        return None
+    text = str(value).strip()
+    try:
+        parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        try:
+            parsed = datetime.strptime(text, "%Y-%m-%d")
+        except ValueError:
+            return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+
+def normalize_status(value) -> str:
+    text = str(value or "").casefold()
+    if "complete" in text:
+        return "complete"
+    if "progress" in text or "ongoing" in text:
+        return "ongoing"
+    if "hiatus" in text:
+        return "hiatus"
+    if "abandon" in text or "cancel" in text:
+        return "cancelled"
+    return "unknown"
+
+
+def story_id(url: str, metadata: dict) -> str:
+    for key in ("storyId", "story_id", "id"):
+        value = metadata.get(key)
+        if value:
+            return str(value)
+    match = re.search(r"/(?:works|s|story|stories|fiction|series)/([^/?#]+)", url)
+    return match.group(1) if match else url
+
+
+def open_epub(path: Path) -> list[dict]:
+    """Read the EPUB spine in order and return ``{title, html}`` chapters."""
+    with zipfile.ZipFile(path) as archive:
+        container = ET.fromstring(archive.read("META-INF/container.xml"))
+        rootfile = container.find(".//c:rootfile", CONTAINER_NS)
+        if rootfile is None:
+            raise ValueError("EPUB has no META-INF/container.xml rootfile")
+        opf_path = rootfile.attrib["full-path"]
+        opf = ET.fromstring(archive.read(opf_path))
+        base = posixpath.dirname(opf_path)
+
+        manifest: dict[str, str] = {}
+        for item in opf.findall(".//opf:manifest/opf:item", OPF_NS):
+            manifest[item.attrib["id"]] = unquote(item.attrib["href"])
+
+        spine: list[str] = []
+        for ref in opf.findall(".//opf:spine/opf:itemref", OPF_NS):
+            href = manifest.get(ref.attrib.get("idref", ""))
+            if href:
+                spine.append(posixpath.normpath(posixpath.join(base, href)))
+
+        chapters: list[dict] = []
+        for href in spine:
+            soup = BeautifulSoup(archive.read(href), "html.parser")
+            for tag in soup(["script", "style", "nav"]):
+                tag.decompose()
+            body = soup.body or soup
+            text = body.get_text(" ", strip=True)
+            if not text:
+                continue
+            heading = body.find(["h1", "h2", "h3"])
+            title = heading.get_text(" ", strip=True) if heading else ""
+            if not title:
+                title = f"Chapter {len(chapters) + 1}"
+            chapters.append({
+                "title": title,
+                "html": "".join(str(child) for child in body.children),
+            })
+        return chapters
+
+
+def write_solver_config(tmp: Path, solver_url: str) -> Path:
+    parsed = urlparse(solver_url)
+    if not parsed.hostname:
+        raise ValueError(f"--solver-url is not a URL: {solver_url!r}")
+    path = tmp / "fff-solver.ini"
+    path.write_text(
+        "\n".join([
+            "[defaults]",
+            "use_flaresolverr_proxy=true",
+            f"flaresolverr_proxy_address={parsed.hostname}",
+            f"flaresolverr_proxy_port={parsed.port or 8191}",
+            "flaresolverr_proxy_timeout=90000",
+        ]) + "\n",
+        encoding="utf-8",
+    )
+    path.chmod(0o600)
+    return path
+
+
+def write_credential_config(tmp: Path, url: str) -> Path | None:
+    username = os.environ.get("DARKHOLD_FFF_USERNAME")
+    password = os.environ.get("DARKHOLD_FFF_PASSWORD")
+    if not username or not password:
+        return None
+    host = urlparse(url).hostname or ""
+    path = tmp / "fff-site.ini"
+    path.write_text(
+        f"[{host}]\nusername={username}\npassword={password}\n",
+        encoding="utf-8",
+    )
+    path.chmod(0o600)
+    return path
+
+
+def run_fff(
+    url: str,
+    fff_bin: str,
+    solver_url: str | None,
+    config_path: str | None,
+) -> tuple[Path, dict, list[dict]]:
+    with tempfile.TemporaryDirectory(prefix="darkhold-fff-") as td:
+        tmp = Path(td)
+        command = [
+            fff_bin,
+            "--non-interactive",
+            "--format", "epub",
+            "--force",
+            "--json-meta-file",
+        ]
+        config = Path(config_path) if config_path else None
+        if config is None and solver_url:
+            config = write_solver_config(tmp, solver_url)
+        if config:
+            command += ["--config", str(config)]
+        # A site credential config is separate from the solver config. FFF
+        # accepts more than one --config; the later section overrides only its
+        # own keys.
+        credential_config = write_credential_config(tmp, url)
+        if credential_config:
+            command += ["--config", str(credential_config)]
+        command.append(url)
+
+        result = subprocess.run(
+            command,
+            cwd=tmp,
+            text=True,
+            capture_output=True,
+            timeout=300,
+        )
+        if result.returncode != 0:
+            tail = (result.stderr or result.stdout or "").strip()[-2000:]
+            raise RuntimeError(f"FanFicFare failed ({result.returncode}): {tail}")
+
+        epubs = sorted(tmp.glob("*.epub"), key=lambda p: p.stat().st_size, reverse=True)
+        metas = sorted(tmp.glob("*.json"), key=lambda p: p.stat().st_size, reverse=True)
+        if not epubs:
+            raise RuntimeError("FanFicFare produced no EPUB")
+        if not metas:
+            raise RuntimeError("FanFicFare produced no JSON metadata")
+        metadata = json.loads(metas[0].read_text(encoding="utf-8"))
+        chapters = open_epub(epubs[0])
+        if not chapters:
+            raise RuntimeError("the EPUB contains no readable chapters")
+        return epubs[0], metadata, chapters
+
+
+def build_bundle(url: str, metadata: dict, chapters: list[dict]) -> dict:
+    return {
+        "source_url": metadata.get("storyUrl") or url,
+        "story_id": story_id(url, metadata),
+        "title": plain(metadata.get("title")) or "Untitled import",
+        "author": plain(metadata.get("author")),
+        "author_url": metadata.get("authorUrl"),
+        "summary": plain(metadata.get("description")),
+        "language": metadata.get("language") or "en",
+        "word_count": int(re.sub(r"[^0-9]", "", str(metadata.get("numWords") or "0")) or 0) or None,
+        "status": normalize_status(metadata.get("status")),
+        "rating": plain(metadata.get("rating")),
+        "warnings": as_list(metadata.get("warnings")),
+        "tags": as_list(metadata.get("tags")),
+        "characters": as_list(metadata.get("characters")),
+        "relationships": as_list(metadata.get("relationships")),
+        "published_at": normalize_date(metadata.get("datePublished")),
+        "updated_at": normalize_date(metadata.get("dateUpdated")),
+        "chapters": chapters,
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--url", required=True)
+    parser.add_argument("--fff-bin", default=os.environ.get("DARKHOLD_FFF_BIN", "fanficfare"))
+    parser.add_argument("--solver-url", default=os.environ.get("DARKHOLD_FFF_SOLVER_URL"))
+    parser.add_argument("--config", default=os.environ.get("DARKHOLD_FFF_CONFIG"))
+    parser.add_argument("--out", help="write JSON here instead of stdout")
+    args = parser.parse_args()
+
+    try:
+        _, metadata, chapters = run_fff(
+            args.url, args.fff_bin, args.solver_url, args.config
+        )
+        bundle = build_bundle(args.url, metadata, chapters)
+        encoded = json.dumps(bundle, ensure_ascii=False)
+        if args.out:
+            Path(args.out).write_text(encoded, encoding="utf-8")
+        else:
+            sys.stdout.write(encoded)
+        return 0
+    except Exception as error:  # noqa: BLE001 - the CLI needs one actionable line
+        sys.stderr.write(f"fff_story: {error}\n")
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
