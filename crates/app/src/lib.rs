@@ -32,6 +32,7 @@ pub mod facets_cache;
 pub mod alerts;
 pub mod directory_seed;
 pub mod feed_http;
+pub mod fff;
 pub mod fixity;
 pub mod html;
 pub mod http;
@@ -246,6 +247,23 @@ pub async fn run(cli: Cli) -> Result<ExitCode> {
                 })
             }
         },
+
+        Command::Fff(args) => {
+            let db = connect(&config).await?;
+            let summary = fff::run_cli(&db, &config, &args).await?;
+            if !args.json {
+                println!(
+                    "{} imported, {} skipped, {} failed",
+                    summary.imported, summary.skipped, summary.failed
+                );
+            }
+            db.close().await;
+            Ok(if summary.failed == 0 {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::FAILURE
+            })
+        }
 
         Command::Doctor(args) => {
             let report = doctor::run(&config, &args).await;

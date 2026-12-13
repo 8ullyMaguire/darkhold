@@ -128,6 +128,9 @@ pub enum Command {
 
     /// Local library tools: offline mirrors, CSV tag loads and diffs.
     Lib(LibArgs),
+
+    /// Import stories through FanFicFare.
+    Fff(FffArgs),
 }
 
 /// Local library tools.
@@ -319,6 +322,58 @@ pub struct DoctorArgs {
     pub strict: bool,
 }
 
+/// Options for `fff`.
+#[derive(Debug, Args)]
+pub struct FffArgs {
+    /// Import one URL. Requires --source, --account and --pseud.
+    #[arg(long, conflicts_with = "from_db")]
+    pub url: Option<String>,
+
+    /// Pick rows from library_items that have no work.
+    #[arg(long)]
+    pub from_db: bool,
+
+    /// How many backlog rows to process (1–500).
+    #[arg(long, default_value_t = 1)]
+    pub limit: i64,
+
+    /// Restrict --from-db to one source key (e.g. ao3, sb, qq).
+    #[arg(long)]
+    pub source: Option<String>,
+
+    /// Account that owns an imported URL.
+    #[arg(long)]
+    pub account: Option<String>,
+
+    /// Pseud that signs imported revisions; resolved from the account when absent.
+    #[arg(long)]
+    pub pseud: Option<String>,
+
+    /// Download and report, but write nothing.
+    #[arg(long)]
+    pub dry_run: bool,
+
+    /// Print one JSON report per item.
+    #[arg(long)]
+    pub json: bool,
+
+    /// FanFicFare executable.
+    #[arg(long)]
+    pub fff_bin: Option<PathBuf>,
+
+    /// FanFicFare config file; overrides the solver-generated config.
+    #[arg(long)]
+    pub fff_config: Option<PathBuf>,
+
+    /// Python helper path.
+    #[arg(long)]
+    pub fff_script: Option<PathBuf>,
+
+    /// Delay between backlog items, in milliseconds.
+    #[arg(long, default_value_t = 1500)]
+    pub delay_ms: u64,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -354,5 +409,24 @@ mod tests {
             Command::Seed(args) => assert!(!args.development),
             _ => panic!("expected seed"),
         }
+    }
+
+    #[test]
+    fn fff_accepts_a_single_url_and_a_dry_run() {
+        let cli = Cli::try_parse_from([
+            "darkhold",
+            "fff",
+            "--url",
+            "https://example.test/works/1",
+            "--source",
+            "ao3",
+            "--account",
+            "a",
+            "--pseud",
+            "p",
+            "--dry-run",
+        ])
+        .expect("parses");
+        assert!(matches!(cli.command, Command::Fff(_)));
     }
 }

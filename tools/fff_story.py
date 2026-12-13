@@ -224,16 +224,45 @@ def run_fff(
         return epubs[0], metadata, chapters
 
 
+def strip_title_page(chapters: list[dict], title: str, author: str) -> list[dict]:
+    """Drop FFF's generated title/metadata page.
+
+    The EPUB producer puts a page containing ``<b>Summary:</b>`` and
+    ``<b>Published:</b>`` before the first real chapter. Importing it would add
+    a unit whose body is the story blurb, not the story.
+    """
+    if not chapters:
+        return chapters
+    first = chapters[0]["html"]
+    if "<b>Summary:</b>" in first and "<b>Published:</b>" in first:
+        return chapters[1:]
+    return chapters
+
+
+def count_words(chapters: list[dict]) -> int:
+    total = 0
+    for chapter in chapters:
+        text = BeautifulSoup(chapter["html"], "html.parser").get_text(" ", strip=True)
+        total += len(re.findall(r"\S+", text))
+    return total
+
+
 def build_bundle(url: str, metadata: dict, chapters: list[dict]) -> dict:
+    title = plain(metadata.get("title")) or "Untitled import"
+    author = plain(metadata.get("author"))
+    chapters = strip_title_page(chapters, title, author)
+    word_count = int(re.sub(r"[^0-9]", "", str(metadata.get("numWords") or "0")) or 0)
+    if word_count <= 0:
+        word_count = count_words(chapters)
     return {
         "source_url": metadata.get("storyUrl") or url,
         "story_id": story_id(url, metadata),
-        "title": plain(metadata.get("title")) or "Untitled import",
-        "author": plain(metadata.get("author")),
+        "title": title,
+        "author": author,
         "author_url": metadata.get("authorUrl"),
         "summary": plain(metadata.get("description")),
         "language": metadata.get("language") or "en",
-        "word_count": int(re.sub(r"[^0-9]", "", str(metadata.get("numWords") or "0")) or 0) or None,
+        "word_count": word_count or None,
         "status": normalize_status(metadata.get("status")),
         "rating": plain(metadata.get("rating")),
         "warnings": as_list(metadata.get("warnings")),

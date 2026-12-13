@@ -80,6 +80,19 @@ class BundleTests(unittest.TestCase):
         self.assertEqual(bundle["published_at"], "2020-05-17T00:00:00Z")
         self.assertEqual(bundle["chapters"][0]["title"], "One")
 
+    def test_a_generated_title_page_is_dropped(self) -> None:
+        chapters = [
+            {"title": "Story by Author", "html": "<h3>Story</h3><b>Summary:</b> blurb<br/><b>Published:</b> now"},
+            {"title": "One", "html": "<p>real body</p>"},
+        ]
+        bundle = fff_story.build_bundle(
+            "https://example.test/works/1",
+            {"title": "Story", "author": "Author"},
+            chapters,
+        )
+        self.assertEqual([c["title"] for c in bundle["chapters"]], ["One"])
+        self.assertEqual(bundle["word_count"], 2)
+
 
 if __name__ == "__main__":
     unittest.main()
