@@ -239,7 +239,7 @@ impl Worker {
             let keeper = self.keep_lease(state, id);
             let outcome = self.run_handler(state, &job).await;
             keeper.abort();
-            let state_after = self.record_outcome(state, id, outcome).await?;
+            let state_after = self.record_outcome(state, &job, outcome).await?;
             report.job = Some((id, state_after));
         }
 
@@ -621,14 +621,18 @@ impl Worker {
     async fn record_outcome(
         &self,
         state: &AppState,
-        job: JobId,
+        job: &jobs::Job,
         outcome: Result<(), HandlerError>,
     ) -> Result<JobState> {
         let worker = self.inner.options.id.as_str();
+        let id: JobId = job
+            .id
+            .parse()
+            .map_err(|_| anyhow::anyhow!("job {} has an id that is not a UUID", job.id))?;
         match outcome {
             Ok(()) => {
-                if !jobs::complete(state.db(), job, worker).await? {
-                    tracing::warn!(job = %job, "the lease was lost before the job could complete");
+                if !jobs::complete(state.db(), id, worker).await? {
+                    tracing::warn!(job = %id, "the lease was lost before the job could complete");
                 }
                 Ok(JobState::Succeeded)
             }
@@ -636,13 +640,15 @@ impl Worker {
                 // The row already says cancelled: the cancel route wrote it.
                 // The attempt is closed so the history does not show it running
                 // forever.
-                jobs::close_attempt(state.db(), job, worker, "cancelled", None).await?;
+                jobs::close_attempt(state.db(), id, worker, "cancelled", None).await?;
+                self.close_linked_import(state, job, "cancelled", "the job was cancelled")
+                    .await;
                 Ok(JobState::Cancelled)
             }
             Err(HandlerError::Transient(message)) => {
                 let next = jobs::fail(
                     state.db(),
-                    job,
+                    id,
                     worker,
                     &message,
                     &self.inner.options.policy,
@@ -650,13 +656,17 @@ impl Worker {
                     OffsetDateTime::now_utc(),
                 )
                 .await?;
-                tracing::warn!(job = %job, error = %message, state = next.as_str(), "job failed; retry scheduled or budget spent");
+                if next == JobState::Failed {
+                    self.close_linked_import(state, job, "failed", &message)
+                        .await;
+                }
+                tracing::warn!(job = %id, error = %message, state = next.as_str(), "job failed; retry scheduled or budget spent");
                 Ok(next)
             }
             Err(HandlerError::Fatal(message)) => {
                 let next = jobs::fail(
                     state.db(),
-                    job,
+                    id,
                     worker,
                     &message,
                     &self.inner.options.policy,
@@ -664,9 +674,65 @@ impl Worker {
                     OffsetDateTime::now_utc(),
                 )
                 .await?;
-                tracing::error!(job = %job, error = %message, "job failed terminally");
+                if next == JobState::Failed {
+                    self.close_linked_import(state, job, "failed", &message)
+                        .await;
+                }
+                tracing::error!(job = %id, error = %message, "job failed terminally");
                 Ok(next)
             }
+        }
+    }
+
+    /// Close the import row that owns a terminal job.
+    ///
+    /// A job failure used to stop at `jobs`; the linked `import_jobs` row stayed
+    /// `running` forever because only `imports::run`'s own error paths called
+    /// `fail_import`. The worker is the only place that knows the retry budget
+    /// is spent, so it is the place that has to close the linked row. A
+    /// transient failure that still has a retry is deliberately left `running`:
+    /// the next attempt owns the same import.
+    async fn close_linked_import(
+        &self,
+        state: &AppState,
+        job: &jobs::Job,
+        import_state: &str,
+        message: &str,
+    ) {
+        if job.kind() != Some(JobKind::Import) {
+            return;
+        }
+        let Some(import_id) = serde_json::from_str::<serde_json::Value>(&job.payload)
+            .ok()
+            .and_then(|payload| {
+                payload
+                    .get("import_job_id")
+                    .and_then(serde_json::Value::as_str)
+                    .map(str::to_owned)
+            })
+        else {
+            return;
+        };
+        let report = serde_json::json!({
+            "error": "job_failed",
+            "message": message,
+        })
+        .to_string();
+        if let Err(error) = darkhold_db::imports::set_import_state(
+            state.db(),
+            &import_id,
+            import_state,
+            None,
+            Some(&report),
+        )
+        .await
+        {
+            tracing::warn!(
+                import = %import_id,
+                job = %job.id,
+                %error,
+                "could not close the import row for a terminal job"
+            );
         }
     }
 
