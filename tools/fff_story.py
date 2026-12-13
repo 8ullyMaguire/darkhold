@@ -126,7 +126,7 @@ def comma_list(value) -> list[str]:
 def plain(value) -> str:
     if value is None:
         return ""
-    return BeautifulSoup(str(value), "html.parser").get_text(" ", strip=True)
+    return BeautifulSoup(html.unescape(str(value)), "html.parser").get_text(" ", strip=True)
 
 
 def normalize_date(value) -> str | None:
