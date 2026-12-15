@@ -3,7 +3,7 @@
 set -euo pipefail
 
 cd /personal/documents/code/rust/darkhold
-BIN=/personal/documents/code/rust/darkhold/target/release/dh
+BIN=${DARKHOLD_BIN:-$HOME/.cargo-target/darkhold/release/dh}
 DB_URL='postgresql:///darkhold?host=/run/postgresql'
 STATE_DIR=/home/alvaro/.local/state/darkhold
 mkdir -p "$STATE_DIR"
