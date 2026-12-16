@@ -400,8 +400,8 @@ async fn readable_works_are_chosen_before_the_list_is_full() {
     // Seven gated works published later than the readable one fill all six starter slots
     // under the old take-six-then-filter code, leaving zero links on the page.
     for i in 1..=65u8 {
-        let gated_work = format!("01957000-0000-4000-8000-00000000d{i:02x}");
-        let gated_event = format!("01959000-0000-4000-8000-00000000f{:02x}", i + 1);
+        let gated_work = format!("01957000-0000-4000-8000-{i:012x}");
+        let gated_event = format!("01959000-0000-4000-8000-{:012x}", i + 1);
         harness
             .exec(&format!(
                 "INSERT INTO works (id, owner_pseud_id, title, summary, language, rating, visibility,
@@ -429,7 +429,7 @@ async fn readable_works_are_chosen_before_the_list_is_full() {
     for i in 1..=65u8 {
         assert!(
             !body.contains(&format!(
-                "href=\"/works/01957000-0000-4000-8000-00000000d{i:02x}\""
+                "href=\"/works/01957000-0000-4000-8000-{i:012x}\""
             )),
             "a gated work must never be a link: {body}"
         );
