@@ -504,26 +504,42 @@ fn too_many(retry_after: Duration) -> Response {
 
 /// Determine the client address, preferring a proxy header only when trusted.
 ///
-/// `X-Forwarded-For` is trivially forgeable, so it is used *only* when the
-/// operator has declared the instance to sit behind a trusted proxy. Otherwise
-/// a client could mint a fresh bucket per request by inventing an address.
+/// `CF-Connecting-IP` wins because Cloudflare overwrites it at the edge. For
+/// the fallback `X-Forwarded-For` the *right-most non-loopback* entry is used:
+/// nginx appends the peer it actually saw, so a caller-supplied prefix cannot
+/// mint a fresh bucket. The previous left-most read trusted whatever the
+/// caller sent (`X-Forwarded-For: <random>`), which this audit showed live
+/// lets a rotating header bypass the auth limit. `X-Real-IP` is the last
+/// fallback before the socket peer.
 #[must_use]
 pub fn client_address(headers: &HeaderMap, extensions: &axum::http::Extensions) -> Option<IpAddr> {
     let trust_proxy = extensions.get::<TrustProxy>().is_some_and(|flag| flag.0);
 
     if trust_proxy {
-        if let Some(value) = headers.get("x-forwarded-for").and_then(|v| v.to_str().ok()) {
-            // The *first* entry is the original client; the rest are proxies.
-            if let Some(first) = value.split(',').next() {
-                if let Ok(ip) = first.trim().parse::<IpAddr>() {
-                    return Some(ip);
-                }
-            }
+        if let Some(ip) = headers
+            .get("cf-connecting-ip")
+            .and_then(|v| v.to_str().ok())
+            .and_then(|v| v.trim().parse::<IpAddr>().ok())
+        {
+            return Some(ip);
         }
-        if let Some(value) = headers.get("x-real-ip").and_then(|v| v.to_str().ok()) {
-            if let Ok(ip) = value.trim().parse::<IpAddr>() {
+        if let Some(value) = headers.get("x-forwarded-for").and_then(|v| v.to_str().ok()) {
+            if let Some(ip) = value
+                .split(',')
+                .rev()
+                .filter_map(|part| part.trim().parse::<IpAddr>().ok())
+                .find(|ip| !ip.is_loopback())
+            {
                 return Some(ip);
             }
+        }
+        if let Some(ip) = headers
+            .get("x-real-ip")
+            .and_then(|v| v.to_str().ok())
+            .and_then(|v| v.trim().parse::<IpAddr>().ok())
+            .filter(|ip| !ip.is_loopback())
+        {
+            return Some(ip);
         }
     }
 
@@ -739,17 +755,64 @@ mod tests {
         let untrusted = axum::http::Extensions::new();
         assert_eq!(client_address(&headers, &untrusted), None);
 
-        // Trusted: the first entry is the original client.
+        // Trusted: nginx appends the peer it actually saw; only that
+        // right-most non-loopback entry is believed, never the spoofable prefix.
         let mut trusted = axum::http::Extensions::new();
         trusted.insert(TrustProxy(true));
         assert_eq!(
             client_address(&headers, &trusted),
-            Some("203.0.113.9".parse().unwrap())
+            Some("10.0.0.1".parse().unwrap())
         );
 
         // Explicitly untrusted proxy still ignored.
         let mut disabled = axum::http::Extensions::new();
         disabled.insert(TrustProxy(false));
         assert_eq!(client_address(&headers, &disabled), None);
+    }
+
+    #[test]
+    fn cloudflare_connecting_ip_wins_over_rotating_forwarded_for() {
+        let mut headers = HeaderMap::new();
+        headers.insert("cf-connecting-ip", "198.51.100.7".parse().unwrap());
+        headers.insert(
+            "x-forwarded-for",
+            "203.0.113.1, 203.0.113.2".parse().unwrap(),
+        );
+        let mut trusted = axum::http::Extensions::new();
+        trusted.insert(TrustProxy(true));
+        assert_eq!(
+            client_address(&headers, &trusted),
+            Some("198.51.100.7".parse().unwrap())
+        );
+
+        headers.insert("x-forwarded-for", "203.0.113.3".parse().unwrap());
+        assert_eq!(
+            client_address(&headers, &trusted),
+            Some("198.51.100.7".parse().unwrap()),
+            "rotating X-Forwarded-For must not change the address when Cloudflare set CF-Connecting-IP"
+        );
+    }
+
+    #[test]
+    fn a_rotating_forwarded_for_prefix_cannot_change_the_proxy_appended_address() {
+        let mut headers = HeaderMap::new();
+        let mut trusted = axum::http::Extensions::new();
+        trusted.insert(TrustProxy(true));
+
+        headers.insert(
+            "x-forwarded-for",
+            "203.0.113.1, 198.51.100.20".parse().unwrap(),
+        );
+        let first = client_address(&headers, &trusted);
+        headers.insert(
+            "x-forwarded-for",
+            "203.0.113.2, 198.51.100.20".parse().unwrap(),
+        );
+        assert_eq!(
+            first,
+            Some("198.51.100.20".parse().unwrap()),
+            "the right-most entry is the one nginx appended"
+        );
+        assert_eq!(client_address(&headers, &trusted), first);
     }
 }
