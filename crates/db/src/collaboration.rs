@@ -115,7 +115,7 @@ pub async fn public_contributors(
         "SELECT p.handle, p.display_name, wc.role
            FROM work_contributors wc
            JOIN pseuds p ON p.id = wc.pseud_id
-          WHERE wc.work_id::text = ? AND wc.public_attribution = 1 AND p.deleted_at IS NULL
+          WHERE wc.work_id = ?::uuid AND wc.public_attribution = 1 AND p.deleted_at IS NULL
           ORDER BY CASE wc.role WHEN 'owner' THEN 0 WHEN 'coauthor' THEN 1
                                 WHEN 'editor' THEN 2 ELSE 3 END, wc.created_at ASC",
     );

@@ -667,7 +667,7 @@ pub async fn find_work(db: &Database, id: WorkId) -> ContentResult<Option<Work>>
     let sql = sql_owned(
         db,
         format!("SELECT {WORK_COLUMNS} FROM works WHERE id = ? AND deleted_at IS NULL"),
-        format!("SELECT {WORK_COLUMNS_PG} FROM works WHERE id::text = ? AND deleted_at IS NULL"),
+        format!("SELECT {WORK_COLUMNS_PG} FROM works WHERE id = ?::uuid AND deleted_at IS NULL"),
     );
 
     let row: Option<WorkRow> = match db.backend() {
@@ -1284,7 +1284,7 @@ pub async fn units_for_work(db: &Database, work: WorkId) -> ContentResult<Vec<Un
             "SELECT {UNIT_COLUMNS_PG}
                FROM units c
                LEFT JOIN revisions r ON r.id = c.current_revision_id
-              WHERE c.work_id::text = ? AND c.deleted_at IS NULL
+              WHERE c.work_id = ?::uuid AND c.deleted_at IS NULL
               ORDER BY c.order_key ASC, c.id ASC"
         ),
     );
