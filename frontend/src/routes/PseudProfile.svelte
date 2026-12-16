@@ -1,6 +1,7 @@
 <script lang="ts">
   import { ApiError, fetchPublicPseud, type PublicPseud } from '../lib/api';
   import { handleLinkClick } from '../lib/router';
+  import { atlasPersonUrl } from '../lib/atlas';
   import { formatTimestamp } from '../lib/time';
   import EmptyState from '../lib/components/EmptyState.svelte';
   import ErrorSummary from '../lib/components/ErrorSummary.svelte';
@@ -65,6 +66,7 @@
         {/if}
       </h1>
       <p class="handle">@{pseud.handle}</p>
+      <p class="atlas-link"><a href={atlasPersonUrl(pseud.display_name || pseud.handle)} target="_blank" rel="noopener">Search Atlas for this author</a></p>
     </header>
 
     {#if pseud.badges.length > 0}
@@ -172,4 +174,5 @@
     font-size: var(--text-sm);
     max-width: 60ch;
   }
+.atlas-link { margin: 0.5rem 0; }
 </style>

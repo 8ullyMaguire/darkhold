@@ -48,6 +48,16 @@ describe('PseudProfile page', () => {
     await waitFor(() => expect(screen.getByText('Writer of stories')).toBeInTheDocument());
   });
 
+  it('links the author to an Atlas person search', async () => {
+    render(PseudProfile, { props: { handle: 'alice' } });
+    await waitFor(() =>
+      expect(screen.getByRole('link', { name: 'Search Atlas for this author' })).toBeInTheDocument(),
+    );
+    expect(
+      screen.getByRole('link', { name: 'Search Atlas for this author' }).getAttribute('href'),
+    ).toBe('https://atlas.polarisocial.xyz/search?q=person%3A%22Alice%22');
+  });
+
   it('renders the handle', async () => {
     render(PseudProfile, { props: { handle: 'alice' } });
     await waitFor(() => expect(screen.getByText('Alice')).toBeInTheDocument());

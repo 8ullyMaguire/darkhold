@@ -41,6 +41,7 @@
   import { ApiError, fetchSimilarWorks, type SurfaceWork } from '../lib/api';
   import { describeCompletionWithSource, describeLifecycle, describeRating, describeVisibility } from '../lib/labels';
   import { handleLinkClick } from '../lib/router';
+  import { atlasTitleUrl } from '../lib/atlas';
   import { session } from '../lib/session.svelte.ts';
   import DiscussLink from '../lib/components/DiscussLink.svelte';
   import SimilarWorksRail from '../lib/components/SimilarWorksRail.svelte';
@@ -402,6 +403,10 @@
       {#if index > 0}· {/if}<a href={`/pseud/${author.handle}`} onclick={(event) => handleLinkClick(event, `/pseud/${author.handle}`)}>@{author.handle}</a>
     {/each}
   </p>
+
+  {#if work.title.trim() !== '' && work.rating === 'general'}
+    <p class="atlas-link"><a href={atlasTitleUrl(work.title)} target="_blank" rel="noopener">Search Atlas for this title</a></p>
+  {/if}
 
   <p class="badges">
     <span>{describeRating(work.rating)}</span>
@@ -1001,4 +1006,5 @@
     font-weight: bold;
     color: var(--color-text);
   }
+.atlas-link { margin: 0.5rem 0; }
 </style>

@@ -137,6 +137,32 @@ function review(overrides: Record<string, unknown>) {
  * dead links, and a test for the links alone would pass on a page that said
  * nothing.
  */
+describe('WorkPage Atlas entry point', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    session.status = 'anonymous';
+    session.me = null as any;
+    (fetchWorkPricing as any).mockResolvedValue({ pricing: [] });
+    (fetchReviews as any).mockResolvedValue({ items: [] });
+  });
+
+  it('offers Atlas search for a general-audience title', async () => {
+    (fetchWork as any).mockResolvedValue({ ...sharedWork, rating: 'general' });
+    render(WorkPage, { props: { workId: 'work-1' } });
+    const link = await screen.findByRole('link', { name: 'Search Atlas for this title' });
+    expect(link.getAttribute('href')).toBe(
+      'https://atlas.polarisocial.xyz/search?q=The%20Salt%20Road',
+    );
+  });
+
+  it('does not send a non-general title to Atlas', async () => {
+    (fetchWork as any).mockResolvedValue({ ...sharedWork, rating: 'teen' });
+    render(WorkPage, { props: { workId: 'work-1' } });
+    await waitFor(() => expect(screen.getByText('The Salt Road')).toBeInTheDocument());
+    expect(screen.queryByRole('link', { name: 'Search Atlas for this title' })).toBeNull();
+  });
+});
+
 describe('WorkPage withheld text', () => {
   beforeEach(() => {
     vi.clearAllMocks();
