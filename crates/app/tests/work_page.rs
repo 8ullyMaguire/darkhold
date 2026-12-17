@@ -179,6 +179,11 @@ impl Client {
     }
 
     async fn get(&mut self, uri: &str) -> (StatusCode, String) {
+        let (status, _location, body) = self.get_with_location(uri).await;
+        (status, body)
+    }
+
+    async fn get_with_location(&mut self, uri: &str) -> (StatusCode, Option<String>, String) {
         let response = self
             .app
             .clone()
@@ -193,10 +198,15 @@ impl Client {
             .await
             .unwrap();
         let status = response.status();
+        let location = response
+            .headers()
+            .get(header::LOCATION)
+            .and_then(|value| value.to_str().ok())
+            .map(str::to_owned);
         let body = axum::body::to_bytes(response.into_body(), usize::MAX)
             .await
             .unwrap();
-        (status, String::from_utf8_lossy(&body).into_owned())
+        (status, location, String::from_utf8_lossy(&body).into_owned())
     }
 }
 
@@ -398,6 +408,64 @@ async fn a_restricted_work_shows_its_record_and_withholds_its_text() {
         !body.contains("/units/"),
         "and it must not link a chapter the reader cannot open: {body}"
     );
+}
+
+#[tokio::test]
+async fn an_isbn_links_the_work_to_atlas_and_resolves_back() {
+    let harness = Harness::new("isbn-bridge").await;
+    harness.seed().await;
+
+    let stored = darkhold_db::identifier::attach(
+        harness.tdb.db(),
+        commons_identify::Scheme::Isbn,
+        "9780306406157",
+        &darkhold_db::identifier::Target::Work(PUBLIC_WORK.to_string()),
+        "curator",
+    )
+    .await
+    .expect("attach isbn");
+    assert!(
+        matches!(stored, darkhold_db::identifier::Attached::Stored(_)),
+        "fixture ISBN must store: {stored:?}"
+    );
+    let private = darkhold_db::identifier::attach(
+        harness.tdb.db(),
+        commons_identify::Scheme::Isbn,
+        "9780547928227",
+        &darkhold_db::identifier::Target::Work(PRIVATE_WORK.to_string()),
+        "curator",
+    )
+    .await
+    .expect("attach private isbn");
+    assert!(matches!(
+        private,
+        darkhold_db::identifier::Attached::Stored(_)
+    ));
+
+    let mut client = harness.client();
+    let (status, body) = client.get(&format!("/works/{PUBLIC_WORK}")).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert!(
+        body.contains("https://atlas.polarisocial.xyz/b/isbn/9780306406157"),
+        "a work claiming an ISBN must link its Atlas record: {body}"
+    );
+    assert!(
+        body.contains("data-atlas-isbn=\"9780306406157\""),
+        "the link must name the canonical ISBN: {body}"
+    );
+
+    let (status, location, body) = client.get_with_location("/isbn/9780306406157").await;
+    assert_eq!(status, StatusCode::SEE_OTHER, "{body}");
+    assert_eq!(location, Some(format!("/works/{PUBLIC_WORK}")), "the ISBN route must land on the claiming work");
+
+    // A private work's identifier is a public claim in the table, but its page is not: the
+    // redirect route answers the same 404 as an unknown ISBN instead of disclosing the work id.
+    let (status, body) = client.get("/isbn/9780547928227").await;
+    assert_eq!(status, StatusCode::NOT_FOUND, "{body}");
+    assert!(!body.contains(PRIVATE_WORK), "{body}");
+
+    let (status, body) = client.get("/isbn/9780306406158").await;
+    assert_eq!(status, StatusCode::NOT_FOUND, "{body}");
 }
 
 #[tokio::test]

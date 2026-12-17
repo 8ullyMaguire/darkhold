@@ -6892,6 +6892,15 @@ pub const ROUTE_TABLE: &[RouteEntry] = &[
         path: "/works/{id}",
         audience: Audience::Public,
     },
+    // The Books ↔ Atlas bridge: an ISBN claim resolves to the claiming work, but a private work is
+    // answered as a missing one rather than redirected to (§8.9).
+    RouteEntry {
+        file: "work_page.rs",
+        handler: "isbn_redirect",
+        method: "GET",
+        path: "/isbn/{isbn}",
+        audience: Audience::Public,
+    },
     // ADR 0006 / M71-20: search results as a document. Public audience because the page exists for the reader with no
     // session; the handler hands a signed-in reader the same SPA shell the work page does.
     RouteEntry {

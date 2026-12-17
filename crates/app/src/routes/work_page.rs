@@ -18,7 +18,7 @@
 
 use axum::extract::{OriginalUri, Path, State};
 use axum::http::StatusCode;
-use axum::response::Response;
+use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::get;
 use axum::Router;
 
@@ -32,7 +32,46 @@ use crate::routes::works::{
 use crate::state::AppState;
 
 pub fn router() -> Router<AppState> {
-    Router::new().route("/works/{id}", get(work_page))
+    Router::new()
+        .route("/works/{id}", get(work_page))
+        .route("/isbn/{isbn}", get(isbn_redirect))
+}
+
+/// `GET /isbn/{isbn}` — resolve a public ISBN claim to the work page that claims it. This is the
+/// link Atlas renders for a book record; an unclaimed or private work is the same 404 page as a
+/// missing work (§8.9), never a redirect that names a work id.
+async fn isbn_redirect(
+    State(state): State<AppState>,
+    MaybeSession(session): MaybeSession,
+    Path(isbn): Path<String>,
+) -> Response {
+    if let Ok(Some(identifier)) =
+        darkhold_db::identifier::lookup(state.db(), commons_identify::Scheme::Isbn, &isbn).await
+    {
+        if let Some(work_id) = identifier.work_id {
+            if let Ok(work_id) = parse_work_id(&work_id) {
+                if let Ok(Some(work)) = darkhold_db::content::find_work(state.db(), work_id).await {
+                    let contributors = darkhold_db::collaboration::contributors_for_work(state.db(), work_id)
+                        .await
+                        .unwrap_or_default();
+                    let actor = actor_for(session.as_ref());
+                    if matches!(
+                        reading_decision_publishing_metadata(
+                            &state,
+                            actor.as_ref(),
+                            &work,
+                            &contributors
+                        )
+                        .await,
+                        Reading::Contributor | Reading::Public | Reading::MetadataOnly
+                    ) {
+                        return Redirect::to(&format!("/works/{}", work.id)).into_response();
+                    }
+                }
+            }
+        }
+    }
+    not_found(&state, "No work claims that ISBN.").await
 }
 
 /// Importer summaries can carry literal `<p>` tags. This page deliberately renders them as TEXT —
@@ -162,6 +201,12 @@ async fn document(state: &AppState, work: &darkhold_db::content::Work) -> Respon
         darkhold_db::work_characters::relationships_for_work(db, &work.id.to_string())
             .await
             .unwrap_or_default();
+    let isbns: Vec<_> = darkhold_db::identifier::for_work(db, &work.id.to_string())
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|identifier| identifier.scheme == commons_identify::Scheme::Isbn)
+        .collect();
     let metrics = if work.show_public_ratings {
         darkhold_db::work_metrics::get_metrics(db, &work.id)
             .await
@@ -184,6 +229,24 @@ async fn document(state: &AppState, work: &darkhold_db::content::Work) -> Respon
     page.open("main", &[("id", "main")]);
     page.open("article", &[("class", "work")]);
     page.open("h1", &[]).text(&work.title).close("h1");
+    // Public catalogue claim: an ISBN attached to this work points at the book's Atlas record,
+    // where the reader can compare metadata. The reverse direction is Atlas's `/isbn/{isbn}` link.
+    if !isbns.is_empty() {
+        page.open("p", &[("class", "catalogue-identifier")]).text("Catalogue: ");
+        for (index, identifier) in isbns.iter().enumerate() {
+            if index > 0 {
+                page.text(" · ");
+            }
+            let href = format!(
+                "https://atlas.polarisocial.xyz/b/isbn/{}",
+                path_segment(&identifier.value)
+            );
+            page.open("a", &[("href", &href), ("data-atlas-isbn", &identifier.value)])
+                .text(&format!("Atlas: {}", identifier.value))
+                .close("a");
+        }
+        page.close("p");
+    }
 
     // ── credits: everybody who wrote it, with the role they wrote it in ──
     if !authors.is_empty() {
@@ -561,6 +624,22 @@ fn unit_title(unit: &darkhold_db::content::Unit) -> String {
     } else {
         unit.title.clone()
     }
+}
+
+/// A path segment encoded like a URL path segment (spaces `%20`, everything outside unreserved
+/// characters percent-encoded). Identifiers are canonical today, but a future scheme's character
+/// set must not be assumed to be URL-safe.
+fn path_segment(value: &str) -> String {
+    let mut out = String::new();
+    for byte in value.as_bytes() {
+        match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'~' | b'.' => {
+                out.push(*byte as char)
+            }
+            other => out.push_str(&format!("%{other:02X}")),
+        }
+    }
+    out
 }
 
 /// A tag's browse URL. Tags are authored words and may hold spaces; `%20` is the only encoding the browse route needs
