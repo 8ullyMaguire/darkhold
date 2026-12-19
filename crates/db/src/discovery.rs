@@ -28,9 +28,9 @@ pub struct Candidate {
 /// Blind Date: one work per reader per day, chosen without looking at their profile.
 ///
 /// Closes gap B on the ideas list (#14). The audit's finding was that this is
-/// *implementation of an existing spec surface*, not missing design — `spec.md:2858`
+/// *implementation of an existing spec surface*, not missing design — `POSSIBLE.md` §16 (pre-split numbering)
 /// lists Blind Date among the discovery surfaces beside Recent and trending, and
-/// `spec.md:7462` gives the bot a `/blind-date` command. Nothing existed under any
+/// §41 of the pre-split spec gives the bot a `/blind-date` command. Nothing existed under any
 /// spelling, so the surface had never been built.
 ///
 /// **The selection is deterministic in (account, day), which is the whole design.** A

@@ -1,6 +1,6 @@
 //! §11.11a — succession routes: the document a stranger reads, and the registry behind it (M45-39).
 //!
-//! Spec: `docs/spec.md` §11.11a. Plan: `docs/plans/m45-39-succession.md`.
+//! Spec: `docs/POSSIBLE.md` §11.11a (pre-split numbering). Plan: `docs/plans/m45-39-succession.md`.
 //! Store: `crates/db/src/succession.rs`.
 //!
 //! # The public half is public

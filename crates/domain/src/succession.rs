@@ -1,6 +1,6 @@
 //! §11.11a — succession: validation, normalisation and staleness (M45-39).
 //!
-//! Spec: `docs/spec.md` §11.11a. Plan: `docs/plans/m45-39-succession.md`.
+//! Spec: `docs/POSSIBLE.md` §11.11a (pre-split numbering). Plan: `docs/plans/m45-39-succession.md`.
 //!
 //! Four rules, each of which is a refusal somewhere:
 //!

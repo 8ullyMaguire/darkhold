@@ -1,6 +1,6 @@
 //! §20.3 — the author payout multipliers.
 //!
-//! Specified in full in `docs/spec.md` as two code blocks and implemented nowhere:
+//! Specified in full in `docs/POSSIBLE.md` as two code blocks and implemented nowhere:
 //! grep across `crates/**/*.rs` for `quality_multiplier`, `demand_multiplier`,
 //! `completion_rate`, `reread_bonus` and `positive_feedback_bonus` returned zero
 //! files for all five. The ledger (`credit_entries`, signed `amount_bp`) and the

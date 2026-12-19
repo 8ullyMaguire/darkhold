@@ -1,3 +1,5 @@
+> **First read is [`docs/STATE.md`](STATE.md).** This file is the chronological handoff — what changed and when; it no longer opens the document set.
+
 ## Current state — where to resume
 
 The open queue, gates and blocked table are in `docs/plans/roadmap-remaining.md` under `Current state — open work`; that section is authoritative. The standing `/goal` paragraph is `docs/plans/next-goal.md`. Do not re-derive “what is left” from this history file.

@@ -2,7 +2,7 @@
 //!
 //! `blind_date_work` in `crates/db/src/discovery.rs` closes #14. The audit's finding was
 //! that this is implementation of an *existing* spec surface rather than missing design
-//! — `spec.md:2858` lists Blind Date among the discovery surfaces, and `spec.md:7462`
+//! — `POSSIBLE.md` §16 (pre-split numbering) lists Blind Date among the discovery surfaces, and §41 of the pre-split spec
 //! gives the chat bot a `/blind-date` command — so no schema and no design decision
 //! were needed. Only the code.
 //!
