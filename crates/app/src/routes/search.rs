@@ -44,7 +44,7 @@ fn private_search_denied(
 
 /// The rating names the search grammar uses; `ast_search::rating_rank` ranks
 /// the same four and the two must agree.
-fn rating_label(rating: darkhold_domain::policy::ContentRating) -> &'static str {
+pub(crate) fn rating_label(rating: darkhold_domain::policy::ContentRating) -> &'static str {
     use darkhold_domain::policy::ContentRating;
     match rating {
         ContentRating::General => "general",
@@ -58,7 +58,7 @@ fn rating_label(rating: darkhold_domain::policy::ContentRating) -> &'static str 
 /// same names; anything it would rank at or above `explicit` loses to a named
 /// ceiling here, so the arithmetic that decides what a caller sees never
 /// widens the result set by accident.
-fn lower_rating(a: &str, b: &str) -> String {
+pub(crate) fn lower_rating(a: &str, b: &str) -> String {
     let rank = |name: &str| match name.trim().to_ascii_lowercase().as_str() {
         "general" => 0,
         "teen" => 1,
@@ -69,6 +69,32 @@ fn lower_rating(a: &str, b: &str) -> String {
         a.to_owned()
     } else {
         b.to_owned()
+    }
+}
+
+/// The rating ceiling an anonymous caller is held to on this instance.
+///
+/// On a private instance the policy declares `anonymous_max_rating`; a caller's
+/// own `max_rating` (JSON door) or `rating` (document page) can only lower it.
+/// Both paths call this, so the two cannot drift: the document page used to
+/// build its `max_rating` from the query parameter alone, which let an
+/// anonymous reader ask for `rating=explicit` on an instance that caps
+/// anonymous search at Teen.
+pub(crate) fn anonymous_rating_ceiling(state: &AppState, requested: Option<&str>) -> Option<String> {
+    let declared = if state.config().instance.mode == crate::config::InstanceMode::Private {
+        Some(
+            rating_label(state.config().instance.mode.access_policy().anonymous_max_rating).to_owned(),
+        )
+    } else {
+        None
+    };
+    let requested = requested
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_owned);
+    match (requested, declared) {
+        (Some(explicit), Some(declared)) => Some(lower_rating(&explicit, &declared)),
+        (explicit, declared) => explicit.or(declared),
     }
 }
 
@@ -450,23 +476,9 @@ async fn search(
         Some(s) => resolve_search_defaults(&state, s, &params).await,
         None => {
             // A session-less caller has no age fact on file, so on a private
-            // instance the ceiling is the one declared for anonymous readers.
-            // An explicit `?max_rating=` never raises it: the lower of the two
-            // is what the statement filters on.
-            let anon_ceiling = if state.config().instance.mode
-                == crate::config::InstanceMode::Private
-            {
-                Some(
-                    rating_label(state.config().instance.mode.access_policy().anonymous_max_rating)
-                        .to_owned(),
-                )
-            } else {
-                None
-            };
-            let ceiling = match (params.max_rating.clone(), anon_ceiling) {
-                (Some(explicit), Some(declared)) => Some(lower_rating(&explicit, &declared)),
-                (explicit, declared) => explicit.or(declared),
-            };
+            // instance the ceiling is the one declared for anonymous readers,
+            // and an explicit `?max_rating=` can only lower it.
+            let ceiling = anonymous_rating_ceiling(&state, params.max_rating.as_deref());
             (
                 params.min_words,
                 params.max_words,

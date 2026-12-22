@@ -348,7 +348,14 @@ async fn search_page(
         let filters = SearchFilters {
             min_words,
             max_words,
-            max_rating: (!params.rating.trim().is_empty()).then(|| params.rating.clone()),
+            // The document is the anonymous door (a session keeps the SPA), so
+            // the instance's anonymous ceiling applies here exactly as it does
+            // on /api/v1/search: `rating=explicit` in the query string is a
+            // request, not a permission.
+            max_rating: crate::routes::search::anonymous_rating_ceiling(
+                &state,
+                Some(params.rating.as_str()),
+            ),
             sort: sort.map(str::to_string),
         };
         match search_works_ast_scoped(
