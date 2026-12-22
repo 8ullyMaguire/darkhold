@@ -229,6 +229,16 @@ These keys are wired through `FileConfig` in the M45-77 plan; the
 `config_sections` test loads them from a real `darkhold.toml` and also refuses a
 misspelled key.
 
+## `[search]`
+
+Search visibility (spec §15.4).
+
+| Key | Type | Default | Purpose |
+|-----|------|---------|---------|
+| `anonymous` | `bool` | `false` | Let `/api/v1/search` and `/api/v1/users/search` answer a caller with no session while `[instance] mode = "private"`. Off by default: a private instance is closed while the operator imports, and an anonymous search that returned rows would make the mode a label rather than a gate. When on, an anonymous caller is held to the instance's `anonymous_max_rating` ceiling, and an explicit `?max_rating=` can only lower it |
+
+A misspelled key is refused at load (`config_sections` covers both cases).
+
 ## `[jobs]`
 
 Job queue settings (spec §38).

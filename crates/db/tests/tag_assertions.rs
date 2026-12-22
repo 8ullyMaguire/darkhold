@@ -215,3 +215,23 @@ async fn a_model_may_only_propose_and_readers_never_see_a_proposal() {
 
     let _ = std::fs::remove_dir_all(dir);
 }
+
+#[tokio::test]
+async fn create_node_returns_the_existing_node_rather_than_failing_on_its_name() {
+    // The import path calls `create_node` for every label a source hands it, and
+    // the labels it shares with the rest of the instance are the ones that already
+    // exist. A bare INSERT answered those with a unique-constraint error, the
+    // importer logged it and skipped the tag, and the work came in untagged.
+    let (db, _dir) = database("create-node-twice").await;
+    let first = darkhold_db::taxonomy::create_node(&db, "tag", "Worm")
+        .await
+        .expect("first create");
+    let second = darkhold_db::taxonomy::create_node(&db, "tag", "worm")
+        .await
+        .expect("second create must return the node that already has this name");
+    assert_eq!(
+        first.id, second.id,
+        "the normalised form is the node's identity"
+    );
+    assert_eq!(second.review_status, first.review_status);
+}

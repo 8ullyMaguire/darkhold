@@ -766,3 +766,9 @@ source_id = "sufficientvelocity"
 enabled = true
 older_than = "7d"
 body_audience = "role_operator"
+
+# Search visibility (spec §15.4). Off by default: a private instance answers
+# search only to its operator. Set `anonymous = true` to let a caller with no
+# session search; results are then held to the policy's anonymous_max_rating.
+[search]
+anonymous = false

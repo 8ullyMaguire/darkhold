@@ -285,8 +285,10 @@ fn plus_children_becomes_a_closure_lookup() {
          expansion: {s}"
     );
     // The term itself still matches, so a work tagged with the parent is included.
+    // The descendant half is a semi-join (`works.id IN (SELECT …)`), not a
+    // correlated EXISTS: the correlated form re-resolved the closure per work.
     assert!(
-        s.starts_with('(') && s.contains(" OR EXISTS"),
+        s.starts_with('(') && s.contains(" OR works.id IN ("),
         "the base term and the descendant set are alternatives: {s}"
     );
 }

@@ -172,6 +172,9 @@ pub struct Config {
     pub works: WorksConfig,
     /// Trope proposal governance (M45-77).
     pub tropes: TropesConfig,
+    /// Search behaviour (§15.4): whether a private instance answers an
+    /// anonymous caller.
+    pub search: SearchConfig,
     /// WIP adoption bar (spec §56.1, M45-28).
     pub adoption: AdoptionConfig,
     /// Longevity signals: half-life and interaction warmth (spec §41).
@@ -438,6 +441,26 @@ impl Default for TropesConfig {
             quorum: 2,
             voting_days: 7,
         }
+    }
+}
+
+/// Search settings (§15.4).
+///
+/// `anonymous` is the switch that lets a private instance (`[instance] mode =
+/// "private"`) answer `/api/v1/search` and `/api/v1/users/search` to a caller
+/// with no session. Off by default: a private instance is closed while the
+/// operator imports, and an anonymous search that returned rows would make the
+/// mode a label rather than a gate. Turning it on is a deliberate edit, and
+/// even then an anonymous caller is held to the instance's
+/// `anonymous_max_rating` ceiling.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SearchConfig {
+    pub anonymous: bool,
+}
+
+impl Default for SearchConfig {
+    fn default() -> Self {
+        Self { anonymous: false }
     }
 }
 
@@ -3612,6 +3635,15 @@ impl Config {
             "[tropes].quorum below 2 is not a quorum (§14.7)"
         );
 
+        // --- search ---------------------------------------------------------
+        let search = SearchConfig {
+            anonymous: file
+                .search
+                .as_ref()
+                .and_then(|s| s.anonymous)
+                .unwrap_or_else(|| SearchConfig::default().anonymous),
+        };
+
         // --- adoption (spec §56.1) ----------------------------------------
         let adoption = AdoptionConfig {
             min_trust_level: file
@@ -3975,6 +4007,7 @@ impl Config {
             directory,
             works,
             tropes,
+            search,
             adoption,
             community: CommunityConfig::default(),
             bounties: {
@@ -4490,6 +4523,7 @@ impl Config {
             monetization: MonetizationConfig::default(),
             works: WorksConfig::default(),
             tropes: TropesConfig::default(),
+            search: SearchConfig::default(),
             federation: FederationConfig::default(),
             adoption: AdoptionConfig::default(),
             community: CommunityConfig::default(),
@@ -5119,6 +5153,8 @@ struct FileConfig {
     works: Option<WorksSection>,
     /// `[tropes]`: community trope proposal governance (M45-77).
     tropes: Option<TropesSection>,
+    /// `[search]`: anonymous search on a private instance (§15.4).
+    search: Option<SearchSection>,
     /// `[federation]`: what this instance accepts from other instances.
     federation: Option<FederationConfig>,
     adoption: Option<AdoptionSection>,
@@ -5186,6 +5222,15 @@ struct TropesSection {
     proposal_min_trust: Option<i64>,
     quorum: Option<u32>,
     voting_days: Option<i64>,
+}
+
+/// The `[search]` file section (§15.4). Unknown keys are refused for the same
+/// reason the other sections refuse them: a typo'd `anonymous` must fail to
+/// load rather than quietly leave the gate shut while the file says otherwise.
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SearchSection {
+    anonymous: Option<bool>,
 }
 
 /// The `[tiers]` file section (spec §12.6).

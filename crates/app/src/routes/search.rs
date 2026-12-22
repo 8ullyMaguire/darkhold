@@ -20,6 +20,12 @@ use serde::Deserialize;
 /// A private instance answers search only to its operator. The catalogue is
 /// closed while the operator is importing; an anonymous search that returned
 /// rows would make `instance.mode = "private"` a label rather than a gate.
+///
+/// `[search] anonymous = true` is the operator's explicit decision to open
+/// search on a private instance. The gate then passes — and the rating ceiling
+/// the handler applies to a session-less caller (`anonymous_max_rating`) is
+/// what keeps the opening from leaking works the instance declares anonymous
+/// readers may not see.
 fn private_search_denied(
     state: &AppState,
     session: Option<&crate::auth::SessionUser>,
@@ -27,9 +33,42 @@ fn private_search_denied(
     if state.config().instance.mode != crate::config::InstanceMode::Private {
         return None;
     }
+    if state.config().search.anonymous {
+        return None;
+    }
     match session {
         Some(user) if crate::routes::admin_scope::holds_estate_claim(state, user) => None,
         _ => Some(ApiError(AppError::AccessDenied)),
+    }
+}
+
+/// The rating names the search grammar uses; `ast_search::rating_rank` ranks
+/// the same four and the two must agree.
+fn rating_label(rating: darkhold_domain::policy::ContentRating) -> &'static str {
+    use darkhold_domain::policy::ContentRating;
+    match rating {
+        ContentRating::General => "general",
+        ContentRating::Teen => "teen",
+        ContentRating::Mature => "mature",
+        ContentRating::Explicit => "explicit",
+    }
+}
+
+/// The stricter of two rating ceilings. `ast_search::rating_rank` ranks the
+/// same names; anything it would rank at or above `explicit` loses to a named
+/// ceiling here, so the arithmetic that decides what a caller sees never
+/// widens the result set by accident.
+fn lower_rating(a: &str, b: &str) -> String {
+    let rank = |name: &str| match name.trim().to_ascii_lowercase().as_str() {
+        "general" => 0,
+        "teen" => 1,
+        "mature" => 2,
+        _ => 3,
+    };
+    if rank(a) <= rank(b) {
+        a.to_owned()
+    } else {
+        b.to_owned()
     }
 }
 
@@ -409,12 +448,32 @@ async fn search(
     // *stored* defaults need somebody to store them.
     let (min_words, max_words, sort, max_rating) = match session.as_ref() {
         Some(s) => resolve_search_defaults(&state, s, &params).await,
-        None => (
-            params.min_words,
-            params.max_words,
-            params.sort.clone(),
-            params.max_rating.clone(),
-        ),
+        None => {
+            // A session-less caller has no age fact on file, so on a private
+            // instance the ceiling is the one declared for anonymous readers.
+            // An explicit `?max_rating=` never raises it: the lower of the two
+            // is what the statement filters on.
+            let anon_ceiling = if state.config().instance.mode
+                == crate::config::InstanceMode::Private
+            {
+                Some(
+                    rating_label(state.config().instance.mode.access_policy().anonymous_max_rating)
+                        .to_owned(),
+                )
+            } else {
+                None
+            };
+            let ceiling = match (params.max_rating.clone(), anon_ceiling) {
+                (Some(explicit), Some(declared)) => Some(lower_rating(&explicit, &declared)),
+                (explicit, declared) => explicit.or(declared),
+            };
+            (
+                params.min_words,
+                params.max_words,
+                params.sort.clone(),
+                ceiling,
+            )
+        }
     };
 
     // …and they reach the statement. Before M47-06b the four values above existed only to be

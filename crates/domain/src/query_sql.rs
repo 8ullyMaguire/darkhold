@@ -499,12 +499,14 @@ fn render_expand(
         None => String::new(),
     };
 
+    // The descendant set is a semi-join, not a correlated EXISTS: the
+    // correlated form re-resolved the closure per candidate work (10 s against
+    // 62k works on the live instance, 0.3 s for this shape in the same session).
     let sql = format!(
-        "({base_sql} OR EXISTS (SELECT 1 FROM entity_closure tc \
-         WHERE tc.ancestor_id = (SELECT tn.id FROM canonical_entities tn WHERE tn.norm = ? AND tn.kind = ?) \
-           AND tc.rel = 'parent'{depth_bound} \
-           AND EXISTS (SELECT 1 FROM work_tags wt WHERE wt.work_id = works.id \
-             AND wt.node_id = tc.descendant_id)))",
+        "({base_sql} OR works.id IN (SELECT wt.work_id FROM work_tags wt \
+         WHERE wt.node_id IN (SELECT tc.descendant_id FROM entity_closure tc \
+           WHERE tc.ancestor_id = (SELECT tn.id FROM canonical_entities tn WHERE tn.norm = ? AND tn.kind = ?) \
+             AND tc.rel = 'parent'{depth_bound})))",
         base_sql = base.sql
     );
     let mut binds = base.binds;

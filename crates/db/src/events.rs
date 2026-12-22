@@ -1210,7 +1210,7 @@ pub async fn collection_coverage(db: &Database, collection_id: &str) -> Result<C
                 COALESCE(SUM(CASE WHEN w.lifecycle = 'published' AND w.visibility = 'public' AND w.deleted_at IS NULL
                                   THEN 1 ELSE 0 END), 0)
            FROM collection_items ci
-           LEFT JOIN works w ON w.id = ci.work_id
+           LEFT JOIN works w ON w.id::text = ci.work_id
           WHERE ci.collection_id = $1",
     );
     let (entries, readable): (i64, i64) = match db.backend() {

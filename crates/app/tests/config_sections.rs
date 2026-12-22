@@ -733,3 +733,39 @@ fn tropes_typo_is_refused() {
     assert!(text.contains("unknown field"), "{text}");
     assert!(text.contains("quo"), "{text}");
 }
+
+#[test]
+fn search_anonymous_is_off_by_default_and_read_from_the_file() {
+    let default = load("search-default", "").expect("an empty file loads");
+    assert!(
+        !default.search.anonymous,
+        "a private instance must not answer anonymous search unless the operator says so"
+    );
+
+    let configured = load("search-on", "[search]\nanonymous = true\n")
+        .expect("the [search] key must load");
+    assert!(
+        configured.search.anonymous,
+        "[search].anonymous came from the file, not the default of false"
+    );
+}
+
+#[test]
+fn search_typo_is_refused() {
+    let dir = scratch_dir("search-typo");
+    let path = dir.join("darkhold.toml");
+    std::fs::write(&path, "[search]\nanonymus = true\n").expect("write config");
+    let args = GlobalArgs {
+        config: Some(path),
+        ..GlobalArgs::default()
+    };
+    let error =
+        Config::load(&args).expect_err("an unknown [search] key must not be silently ignored");
+    let text = error
+        .chain()
+        .map(|link| link.to_string())
+        .collect::<Vec<_>>()
+        .join(" ");
+    assert!(text.contains("unknown field"), "{text}");
+    assert!(text.contains("anonymus"), "{text}");
+}

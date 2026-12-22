@@ -287,14 +287,31 @@ pub async fn node_by_id(db: &Database, id: &str) -> Result<Option<CanonicalEntit
     ))
 }
 
-/// Create a taxonomy node.
+/// Create a taxonomy node, or return the one that already has this name.
+///
+/// The normalised form is unique per kind (`canonical_entities_kind_norm`), so a
+/// second caller naming the same tag is the *common* case, not an error: the
+/// import path calls this for every label a source hands it, and the labels it
+/// shares with the rest of the instance are the ones that already exist. A bare
+/// INSERT answered those with a unique-constraint error, the importer logged it
+/// and skipped the tag, and the work came in untagged (1614 such warnings in one
+/// hour on the live instance, on tags like `Worm`).
+///
+/// So the statement is `ON CONFLICT (kind, norm) DO NOTHING` and the row that
+/// wins is read back and returned — including an **existing** row's
+/// `review_status` and `signal_count`, which this function must not rewrite.
+/// A node created here starts `curated`: its authority came from §19.4 quorum,
+/// not from the exchange. The signal path uses `ensure_node_from_signal`
+/// instead, which is the only way to get an unverified node — so "who made
+/// this" is visible in which function was called, not in a boolean argument
+/// that could be passed the wrong way round.
 pub async fn create_node(db: &Database, kind: &str, canonical: &str) -> Result<CanonicalEntity> {
     let id = uuid::Uuid::new_v4().to_string();
     let norm = canonical_form(canonical);
     let now = crate::identity::now_rfc3339();
     let sql = db.sql(
-        "INSERT INTO canonical_entities (id, kind, canonical, norm, created_at) VALUES (?, ?, ?, ?, ?)",
-        "INSERT INTO canonical_entities (id, kind, canonical, norm, created_at) VALUES ($1::uuid, $2, $3, $4, $5)",
+        "INSERT INTO canonical_entities (id, kind, canonical, norm, created_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (kind, norm) DO NOTHING",
+        "INSERT INTO canonical_entities (id, kind, canonical, norm, created_at) VALUES ($1::uuid, $2, $3, $4, $5) ON CONFLICT (kind, norm) DO NOTHING",
     );
     match db.backend() {
         Backend::Sqlite => {
@@ -318,20 +335,46 @@ pub async fn create_node(db: &Database, kind: &str, canonical: &str) -> Result<C
                 .await?;
         }
     }
+    let read_sql = db.sql(
+        "SELECT id, kind, canonical, norm, created_at, review_status, signal_count
+         FROM canonical_entities WHERE kind = ? AND norm = ?",
+        "SELECT id::text, kind, canonical, norm, created_at, review_status, CAST(signal_count AS BIGINT)
+         FROM canonical_entities WHERE kind = $1 AND norm = $2",
+    );
+    #[derive(sqlx::FromRow)]
+    struct Row {
+        id: String,
+        kind: String,
+        canonical: String,
+        norm: String,
+        created_at: String,
+        review_status: String,
+        signal_count: i64,
+    }
+    let row: Row = match db.backend() {
+        Backend::Sqlite => {
+            sqlx::query_as(&read_sql)
+                .bind(kind)
+                .bind(&norm)
+                .fetch_one(db.sqlite_pool().expect("sqlite"))
+                .await?
+        }
+        Backend::Postgres => {
+            sqlx::query_as(&read_sql)
+                .bind(kind)
+                .bind(&norm)
+                .fetch_one(db.postgres_pool().expect("postgres"))
+                .await?
+        }
+    };
     Ok(CanonicalEntity {
-        id,
-        kind: kind.to_owned(),
-        canonical: canonical.to_owned(),
-        norm,
-        created_at: now,
-        // A node created through this function was created by a person. Its
-        // authority came from §19.4 quorum, not from the exchange, so it starts
-        // curated. The signal path uses `ensure_node_from_signal` instead, which
-        // is the only way to get an unverified node — so "who made this" is
-        // visible in which function was called, not in a boolean argument that
-        // could be passed the wrong way round.
-        review_status: "curated".to_owned(),
-        signal_count: 0,
+        id: row.id,
+        kind: row.kind,
+        canonical: row.canonical,
+        norm: row.norm,
+        created_at: row.created_at,
+        review_status: row.review_status,
+        signal_count: row.signal_count,
     })
 }
 
