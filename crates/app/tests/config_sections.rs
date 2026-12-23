@@ -673,6 +673,18 @@ completion_review_min_trust = 4
 }
 
 #[test]
+fn anonymous_metadata_public_is_off_by_default_and_read_from_the_file() {
+    let default = load("works-anon-default", "").expect("an empty file is the defaults");
+    assert!(
+        !default.works.anonymous_metadata_public,
+        "the guest record page is an operator opt-in"
+    );
+    let configured = load("works-anon", "[works]\nanonymous_metadata_public = true\n")
+        .expect("the [works] anonymous_metadata_public key must load");
+    assert!(configured.works.anonymous_metadata_public);
+}
+
+#[test]
 fn zero_abandon_months_is_refused_with_guidance() {
     let error = load(
         "works-zero-months",
@@ -742,8 +754,8 @@ fn search_anonymous_is_off_by_default_and_read_from_the_file() {
         "a private instance must not answer anonymous search unless the operator says so"
     );
 
-    let configured = load("search-on", "[search]\nanonymous = true\n")
-        .expect("the [search] key must load");
+    let configured =
+        load("search-on", "[search]\nanonymous = true\n").expect("the [search] key must load");
     assert!(
         configured.search.anonymous,
         "[search].anonymous came from the file, not the default of false"

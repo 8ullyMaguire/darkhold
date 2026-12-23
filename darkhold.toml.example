@@ -778,3 +778,11 @@ body_audience = "role_operator"
 # session search; results are then held to the policy's anonymous_max_rating.
 [search]
 anonymous = false
+
+# Work record visibility for anonymous visitors. Off by default: a private
+# instance answers a work page with the 404 document. Set
+# `anonymous_metadata_public = true` to publish the record of an eligible work
+# (published, public or unlisted, rating at or below anonymous_max_rating) to a
+# visitor with no session, while the text stays locked behind sign-in.
+# [works]
+# anonymous_metadata_public = false

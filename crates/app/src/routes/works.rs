@@ -2025,6 +2025,17 @@ async fn reading_decision_with(
     // and the two must not be decided in different places (spec §7).
     let policy = state.config().instance.mode.access_policy();
 
+    // A private instance denies an anonymous visitor outright, so a work's record has to be
+    // opened deliberately. Eligible records are the ones the anonymous search already lists —
+    // published, public or unlisted, at or below the anonymous rating ceiling — so a link from
+    // an anonymous search result never lands on the 404 document. Read once here so the API
+    // and the document page cannot disagree.
+    let anonymous_record_public = actor.is_none()
+        && state.config().works.anonymous_metadata_public
+        && facts.lifecycle == Lifecycle::Published
+        && matches!(facts.visibility, Visibility::Public | Visibility::Unlisted)
+        && facts.rating <= policy.anonymous_max_rating;
+
     if actor_is_contributor {
         return Reading::Contributor;
     }
@@ -2086,6 +2097,7 @@ async fn reading_decision_with(
             reason,
             metadata_public,
             state.config().works.gated_metadata_public,
+            anonymous_record_public,
         ),
     }
 }
@@ -2100,7 +2112,12 @@ async fn reading_decision_with(
 /// paywall. The single exception is `SignInRequired`, which is M70-04's
 /// restricted tier and publishes the record without an opt-in, because that
 /// tier's meaning is "listed and locked".
-fn denial(reason: DenyReason, metadata_public: bool, publish_gated: bool) -> Reading {
+fn denial(
+    reason: DenyReason,
+    metadata_public: bool,
+    publish_gated: bool,
+    anonymous_record_public: bool,
+) -> Reading {
     // M70-04, decision of 2026-11-05: a **restricted** work is listed but locked. Its record is public and its text
     // needs a session, so `SignInRequired` publishes the record with no operator opt-in — the whole point of the
     // tier is that a stranger can find the work and be told why they cannot read it. That is a *narrow* exception
@@ -2111,6 +2128,16 @@ fn denial(reason: DenyReason, metadata_public: bool, publish_gated: bool) -> Rea
         return Reading::MetadataOnly;
     }
     if metadata_public && publish_gated && matches!(reason, DenyReason::BodyNotInAudience) {
+        return Reading::MetadataOnly;
+    }
+    // `[works] anonymous_metadata_public`: a private instance's anonymous visitor is denied the
+    // body with `AnonymousReadingDisabled`, and this is the one place that denial becomes
+    // "record only". Only the record door (`metadata_public`) passes the flag, so every text
+    // door keeps denying.
+    if metadata_public
+        && anonymous_record_public
+        && matches!(reason, DenyReason::AnonymousReadingDisabled)
+    {
         return Reading::MetadataOnly;
     }
     Reading::Denied(match reason {

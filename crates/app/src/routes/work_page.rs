@@ -13,6 +13,11 @@
 //! reader use, so the page cannot drift from them. A denial is a **404 page**, not a 403 and not a sign-in wall: §8.9
 //! says a work's existence is not disclosed, and a page that says "sign in to see this" has disclosed it.
 //!
+//! A record whose text is held (`MetadataOnly` — a restricted work, `works.gated_metadata_public`, or
+//! `works.anonymous_metadata_public`) renders the same page with [`Access::Locked`]: no reading link, no unit href
+//! (a link the reader cannot open is the dead-location case §8.13), and one sentence that the text is for signed-in
+//! readers.
+//!
 //! What it does not render: the metrics aggregate when the owner has not published it (§9.5), the tags when there are
 //! none, the warnings when there are none, the contents when no unit is readable. Absent, not empty (§8.11).
 
@@ -51,9 +56,10 @@ async fn isbn_redirect(
         if let Some(work_id) = identifier.work_id {
             if let Ok(work_id) = parse_work_id(&work_id) {
                 if let Ok(Some(work)) = darkhold_db::content::find_work(state.db(), work_id).await {
-                    let contributors = darkhold_db::collaboration::contributors_for_work(state.db(), work_id)
-                        .await
-                        .unwrap_or_default();
+                    let contributors =
+                        darkhold_db::collaboration::contributors_for_work(state.db(), work_id)
+                            .await
+                            .unwrap_or_default();
                     let actor = actor_for(session.as_ref());
                     if matches!(
                         reading_decision_publishing_metadata(
@@ -162,18 +168,27 @@ async fn work_page(
     // The *record* variant: this page hands out metadata, not text, and it is the same decision the public API's
     // work endpoint makes — so the document and the JSON cannot disagree about who may see a work exists.
     match reading_decision_publishing_metadata(&state, actor.as_ref(), &work, &contributors).await {
-        Reading::Contributor | Reading::Public => document(&state, &work).await,
-        // The record is published and the text is not. The page describes the work and says plainly that its text is
-        // held — that is what `works.gated_metadata_public` means, and it is why this arm exists at all.
-        Reading::MetadataOnly => withheld(&state, &work).await,
+        Reading::Contributor | Reading::Public => details(&state, &work, Access::Readable).await,
+        // The record is published and the text is not: restricted, a gated body, or an anonymous
+        // guest under `works.anonymous_metadata_public`. The page describes the work and says
+        // plainly that its text is held, with no link into a chapter the reader cannot open.
+        Reading::MetadataOnly => details(&state, &work, Access::Locked).await,
         // Denied covers "does not exist", "not yours" and "sign in": all three answer with the same page, because a
         // distinguishable answer would disclose the work (§8.9).
         Reading::Denied(_) => not_found(&state, "That work does not exist.").await,
     }
 }
 
-/// A published work the actor may read.
-async fn document(state: &AppState, work: &darkhold_db::content::Work) -> Response {
+/// Whether the reader may follow the chapters, or only be told their names.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Access {
+    Readable,
+    /// The record is public and the text is held: no "Start reading", no unit link.
+    Locked,
+}
+
+/// A published work the actor may read — or, when [`Access::Locked`], a record whose text is held.
+async fn details(state: &AppState, work: &darkhold_db::content::Work, access: Access) -> Response {
     let db = state.db();
     let units = darkhold_db::content::units_for_work(db, work.id)
         .await
@@ -232,7 +247,8 @@ async fn document(state: &AppState, work: &darkhold_db::content::Work) -> Respon
     // Public catalogue claim: an ISBN attached to this work points at the book's Atlas record,
     // where the reader can compare metadata. The reverse direction is Atlas's `/isbn/{isbn}` link.
     if !isbns.is_empty() {
-        page.open("p", &[("class", "catalogue-identifier")]).text("Catalogue: ");
+        page.open("p", &[("class", "catalogue-identifier")])
+            .text("Catalogue: ");
         for (index, identifier) in isbns.iter().enumerate() {
             if index > 0 {
                 page.text(" · ");
@@ -241,9 +257,12 @@ async fn document(state: &AppState, work: &darkhold_db::content::Work) -> Respon
                 "https://atlas.polarisocial.xyz/b/isbn/{}",
                 path_segment(&identifier.value)
             );
-            page.open("a", &[("href", &href), ("data-atlas-isbn", &identifier.value)])
-                .text(&format!("Atlas: {}", identifier.value))
-                .close("a");
+            page.open(
+                "a",
+                &[("href", &href), ("data-atlas-isbn", &identifier.value)],
+            )
+            .text(&format!("Atlas: {}", identifier.value))
+            .close("a");
         }
         page.close("p");
     }
@@ -308,6 +327,12 @@ async fn document(state: &AppState, work: &darkhold_db::content::Work) -> Respon
         .get(&work.id.to_string())
         .copied()
         .unwrap_or(Provenance::Known);
+    // A locked record does not tell a guest "Readable here" while the chapter links are withheld.
+    let word = if access == Access::Locked && word == Provenance::Hosted {
+        Provenance::HostedLocked
+    } else {
+        word
+    };
     let sentence = match word {
         Provenance::Hosted => "Readable here — this instance holds the text.",
         Provenance::HostedLocked => "The text is held by this instance.",
@@ -317,6 +342,17 @@ async fn document(state: &AppState, work: &darkhold_db::content::Work) -> Respon
     page.open("p", &[("class", "provenance")])
         .text(sentence)
         .close("p");
+
+    if access == Access::Locked {
+        page.open("p", &[("class", "held")])
+            .text("This work's text is held. Its record is public; the text is for signed-in readers. ")
+            // The SPA's sign-in page is `/sign-in`; `/auth/sign-in` is the API's prefix and has no page behind it.
+            .open("a", &[("href", "/sign-in")])
+            .text("Sign in")
+            .close("a")
+            .text(" to read.")
+            .close("p");
+    }
 
     // ── the work dossier (UIR-3): fixed facts, decision words, the unknown, and the export door ──
     // Every absent fact is named `unmeasured`; no taste claim is inferred from tags or ranking signals.
@@ -351,6 +387,8 @@ async fn document(state: &AppState, work: &darkhold_db::content::Work) -> Respon
     };
     let availability = if readable.is_empty() {
         "Reference only · text not held"
+    } else if access == Access::Locked {
+        "Text held · signed-in readers"
     } else {
         "Readable here"
     };
@@ -456,18 +494,20 @@ async fn document(state: &AppState, work: &darkhold_db::content::Work) -> Respon
     page.close("section");
 
     // ── the primary action, before the summary: a reader who already knows what this is should not scroll ──
-    if let Some(first) = readable.first() {
-        page.open("p", &[("class", "start")])
-            .open(
-                "a",
-                &[
-                    ("class", "start-link"),
-                    ("href", &format!("/works/{}/units/{}", work.id, first.id)),
-                ],
-            )
-            .text("Start reading")
-            .close("a")
-            .close("p");
+    if access == Access::Readable {
+        if let Some(first) = readable.first() {
+            page.open("p", &[("class", "start")])
+                .open(
+                    "a",
+                    &[
+                        ("class", "start-link"),
+                        ("href", &format!("/works/{}/units/{}", work.id, first.id)),
+                    ],
+                )
+                .text("Start reading")
+                .close("a")
+                .close("p");
+        }
     }
 
     if !work.summary.trim().is_empty() {
@@ -519,13 +559,22 @@ async fn document(state: &AppState, work: &darkhold_db::content::Work) -> Respon
         page.open("ol", &[]);
         for unit in &readable {
             let title = unit_title(unit);
-            page.open("li", &[])
-                .open(
-                    "a",
-                    &[("href", &format!("/works/{}/units/{}", work.id, unit.id))],
-                )
-                .text(&title)
-                .close("a");
+            page.open("li", &[]);
+            match access {
+                Access::Readable => {
+                    page.open(
+                        "a",
+                        &[("href", &format!("/works/{}/units/{}", work.id, unit.id))],
+                    )
+                    .text(&title)
+                    .close("a");
+                }
+                // A locked record names its chapters and links none: a link the reader cannot
+                // open is the dead-location failure §8.13 names.
+                Access::Locked => {
+                    page.text(&title);
+                }
+            }
             if unit.word_count > 0 {
                 page.text(&format!(" — {} words", grouped_count(unit.word_count)));
             }
@@ -566,44 +615,6 @@ async fn document(state: &AppState, work: &darkhold_db::content::Work) -> Respon
             .close("p");
     }
 
-    page.close("article");
-    page.close("main");
-    page.close("body");
-    page.close("html");
-    docs::page_response(page)
-}
-
-/// A work whose record is published and whose text is held by the audience gate.
-async fn withheld(state: &AppState, work: &darkhold_db::content::Work) -> Response {
-    let site = state.config().site.name.clone();
-    let stylesheet = assets::app_stylesheet(state).await;
-    let mut page = docs::shell_active(
-        &site,
-        &format!("{} — {site}", work.title),
-        stylesheet.as_deref(),
-        Some("/discover"),
-        Some(work.summary.as_str()),
-    );
-    page.open("main", &[("id", "main")]);
-    page.open("article", &[("class", "work")]);
-    page.open("h1", &[]).text(&work.title).close("h1");
-    page.open("p", &[("class", "held")])
-        .text("This work's text is held. Its record is public; the chapters are released to readers who are signed in and hold the required trust level.")
-        .close("p");
-    if !work.summary.trim().is_empty() {
-        page.open("section", &[("class", "summary")])
-            .open("p", &[])
-            .text(work.summary.trim())
-            .close("p")
-            .close("section");
-    }
-    page.open("p", &[])
-        // The SPA's sign-in page is `/sign-in`; `/auth/sign-in` is the API's prefix and has no page behind it, so this
-        // link answered 200 with the not-found view (measured 2026-11-15, same class as the landing page's dead links).
-        .open("a", &[("href", "/sign-in")])
-        .text("Sign in")
-        .close("a")
-        .close("p");
     page.close("article");
     page.close("main");
     page.close("body");

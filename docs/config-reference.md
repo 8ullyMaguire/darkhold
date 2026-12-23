@@ -196,6 +196,7 @@ Work permission and lifecycle settings (spec §40, §8.8, `M45-76`).
 |-----|------|---------|---------|
 | `max_fork_depth` | `int` | `3` | Maximum fork chain depth |
 | `gated_metadata_public` | `bool` | `false` | Publish gated works' records while withholding their text |
+| `anonymous_metadata_public` | `bool` | `false` | Publish a work's record to a visitor with no session (published, public/unlisted, at or below the anonymous rating ceiling) while withholding its text |
 | `auto_abandon` | `bool` | `true` | Mark a non-complete work abandoned when its story activity is older than the threshold |
 | `auto_abandon_after_months` | `int` | `4` | Months without story activity before automatic abandonment; `0` is refused |
 | `completion_review_min_trust` | `int` | `3` | Trust level that may set complete/in_progress on a work it does not own; `accounts.is_curator` grants the same power |

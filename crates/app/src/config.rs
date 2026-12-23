@@ -400,6 +400,17 @@ pub struct WorksConfig {
     /// record is the public asset and the text is the prize — turns this on and
     /// gets a work page for every work, with unit reads still refused.
     pub gated_metadata_public: bool,
+    /// Publish the *record* of a published work to a visitor with no session
+    /// when the instance's mode would otherwise deny them, withholding only the
+    /// text (the `MetadataOnly` reading).
+    ///
+    /// Default `false`. On a `private` instance an anonymous visitor is denied
+    /// by `AnonymousReadingDisabled`; turning this on opens only published works
+    /// with `public` or `unlisted` visibility rated at or below
+    /// `anonymous_max_rating`. Drafts, private and restricted works keep
+    /// answering as absent, an above-ceiling work keeps its refusal, and every
+    /// text door still refuses `MetadataOnly`.
+    pub anonymous_metadata_public: bool,
     /// M45-76: run the daily sweep that marks stale works abandoned.
     /// Default `true`; set `auto_abandon = false` to disable it.
     pub auto_abandon: bool,
@@ -416,6 +427,7 @@ impl Default for WorksConfig {
         Self {
             max_fork_depth: 3,
             gated_metadata_public: false,
+            anonymous_metadata_public: false,
             auto_abandon: true,
             auto_abandon_after_months: 4,
             completion_review_min_trust: 3,
@@ -3604,6 +3616,11 @@ impl Config {
                 .as_ref()
                 .and_then(|w| w.gated_metadata_public)
                 .unwrap_or(false),
+            anonymous_metadata_public: file
+                .works
+                .as_ref()
+                .and_then(|w| w.anonymous_metadata_public)
+                .unwrap_or(false),
             auto_abandon: file
                 .works
                 .as_ref()
@@ -5859,6 +5876,8 @@ struct WorksSection {
     max_fork_depth: Option<u32>,
     /// Publish gated works' records while withholding their text (default false).
     gated_metadata_public: Option<bool>,
+    /// Publish a work's record to anonymous visitors while withholding its text (default false).
+    anonymous_metadata_public: Option<bool>,
     /// M45-76: whether the automatic abandonment sweep runs (default true).
     auto_abandon: Option<bool>,
     /// M45-76: stale window in months (default 4); zero is refused at load.
