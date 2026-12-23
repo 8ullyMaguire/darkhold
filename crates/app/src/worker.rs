@@ -106,6 +106,14 @@ impl WorkerOptions {
 pub enum HandlerError {
     /// The attempt failed and may be tried again.
     Transient(String),
+    /// The attempt failed and may be tried again, but not before the source's
+    /// own `Retry-After` has passed. The queue waits at least that long even
+    /// when its backoff would try sooner: the header is the host's answer to
+    /// "when", and a retry that ignores it is what earns a block.
+    TransientAfter {
+        message: String,
+        retry_after_secs: u64,
+    },
     /// The attempt failed in a way retrying cannot fix.
     Fatal(String),
     /// The job was cancelled, and the handler noticed between units of work.
@@ -116,6 +124,7 @@ impl std::fmt::Display for HandlerError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Transient(message) | Self::Fatal(message) => write!(f, "{message}"),
+            Self::TransientAfter { message, .. } => write!(f, "{message}"),
             Self::Cancelled => f.write_str("cancelled"),
         }
     }
@@ -129,6 +138,7 @@ impl HandlerError {
     pub fn message(&self) -> String {
         match self {
             Self::Transient(message) | Self::Fatal(message) => message.clone(),
+            Self::TransientAfter { message, .. } => message.clone(),
             Self::Cancelled => "cancelled".to_owned(),
         }
     }
@@ -654,6 +664,7 @@ impl Worker {
                     &self.inner.options.policy,
                     false,
                     OffsetDateTime::now_utc(),
+                    None,
                 )
                 .await?;
                 if next == JobState::Failed {
@@ -661,6 +672,34 @@ impl Worker {
                         .await;
                 }
                 tracing::warn!(job = %id, error = %message, state = next.as_str(), "job failed; retry scheduled or budget spent");
+                Ok(next)
+            }
+            Err(HandlerError::TransientAfter {
+                message,
+                retry_after_secs,
+            }) => {
+                let now = OffsetDateTime::now_utc();
+                // A floor, not a schedule: a longer backoff the policy asked
+                // for still wins, and a shorter one is overridden by the wait
+                // the source named.
+                let not_before = now
+                    + time::Duration::seconds(i64::try_from(retry_after_secs).unwrap_or(i64::MAX / 2));
+                let next = jobs::fail(
+                    state.db(),
+                    id,
+                    worker,
+                    &message,
+                    &self.inner.options.policy,
+                    false,
+                    now,
+                    Some(not_before),
+                )
+                .await?;
+                if next == JobState::Failed {
+                    self.close_linked_import(state, job, "failed", &message)
+                        .await;
+                }
+                tracing::warn!(job = %id, error = %message, retry_after_secs, state = next.as_str(), "job rate limited; waiting the source's retry-after");
                 Ok(next)
             }
             Err(HandlerError::Fatal(message)) => {
@@ -672,6 +711,7 @@ impl Worker {
                     &self.inner.options.policy,
                     true,
                     OffsetDateTime::now_utc(),
+                    None,
                 )
                 .await?;
                 if next == JobState::Failed {

@@ -870,7 +870,7 @@ fn preview_error(error: darkhold_scrapers::SourceError) -> ApiError {
         }),
         // Rate limiting, blocking and network faults are all "the source is not
         // answering us right now", which is what `SourceUnavailable` means.
-        E::RateLimited(_) => ApiError(AppError::SourceUnavailable {
+        E::RateLimited { .. } => ApiError(AppError::SourceUnavailable {
             domain: "the source".to_owned(),
         }),
         E::Blocked => ApiError(AppError::SourceUnavailable {
@@ -1873,7 +1873,7 @@ async fn store_credential(
         // tell a reader their choice was recorded when it was discarded.
         return Err(ApiError(AppError::field(
             "adult_allowed",
-            "no source in this build gates content on a credential-side flag, so this cannot be set",
+            "adult content is an instance setting, not a per-credential flag: an operator sets [imports] adult_allowed = true in darkhold.toml",
         )));
     }
 

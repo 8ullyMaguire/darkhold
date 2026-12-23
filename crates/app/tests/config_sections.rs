@@ -769,3 +769,15 @@ fn search_typo_is_refused() {
     assert!(text.contains("unknown field"), "{text}");
     assert!(text.contains("anonymus"), "{text}");
 }
+
+#[test]
+fn imports_adult_allowed_is_off_by_default_and_read_from_the_file() {
+    let default = load("imports-adult-default", "").expect("an empty file loads");
+    assert!(
+        !default.imports.adult_allowed,
+        "answering a source's adult confirmation must be the operator's deliberate choice"
+    );
+    let configured = load("imports-adult-on", "[imports]\nadult_allowed = true\n")
+        .expect("the [imports] key must load");
+    assert!(configured.imports.adult_allowed);
+}

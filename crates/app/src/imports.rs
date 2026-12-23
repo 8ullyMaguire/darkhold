@@ -986,6 +986,9 @@ async fn resolve_credentials(
     adapter: &dyn SourceAdapter,
 ) -> Result<CredentialOutcome, HandlerError> {
     let capabilities = adapter.capabilities();
+    // The operator's answer to a source's adult-content confirmation. Read
+    // once here so every branch below builds its credential the same way.
+    let adult_allowed = state.config().imports.adult_allowed;
     let stored = imports::list_source_credentials(state.db(), &row.pseud_id, Some(&row.source_key))
         .await
         .map_err(transient)?;
@@ -1008,11 +1011,26 @@ async fn resolve_credentials(
                             source_key: SourceKey::new(adapter_key.to_owned()),
                             username,
                             secret,
-                            adult_allowed: false,
+                            adult_allowed,
                         })));
                     }
                 }
             }
+        }
+        // A source that needs no login can still gate a page behind an adult
+        // confirmation (AO3's `view_adult=true`, efiction's acknowledgement).
+        // There is no credential to carry the operator's answer on, so the
+        // answer is the credential: a name-less one whose only fact is
+        // `adult_allowed`. Adapters that do not read it ignore the value.
+        if capabilities.authentication == darkhold_scrapers::AuthKind::None && adult_allowed {
+            return Ok(CredentialOutcome::Ready(Box::new(
+                Credentials::new(
+                    darkhold_scrapers::sources::adapter_key_for(&row.source_key).to_owned(),
+                    "",
+                    "",
+                )
+                .with_adult(true),
+            )));
         }
         return Ok(match capabilities.authentication {
             darkhold_scrapers::AuthKind::None => CredentialOutcome::NotNeeded,
@@ -1104,7 +1122,7 @@ async fn resolve_credentials(
         ),
         username: chosen.label.clone(),
         secret,
-        adult_allowed: false,
+        adult_allowed,
     })))
 }
 
@@ -1161,8 +1179,24 @@ fn classify(error: darkhold_scrapers::SourceError, source_key: &str) -> HandlerE
         )),
         // Blocked and rate-limited are the same instruction to us: wait. A
         // retry budget is the queue's job, not this function's.
-        E::RateLimited(message) => {
-            HandlerError::Transient(format!("{source_key} is rate limiting us: {message}"))
+        // A 429 that named a wait is the one transient failure the source
+        // itself says when it is worth trying again: the queue's own backoff
+        // would retry inside that window and earn another 429 (measured: SV
+        // answered 429 with `retry-after 120` nine times in a row and the
+        // attempt budget was spent on a source that had already told us when
+        // to come back).
+        E::RateLimited {
+            message,
+            retry_after_secs,
+        } => {
+            let text = format!("{source_key} is rate limiting us: {message}");
+            match retry_after_secs {
+                Some(seconds) => HandlerError::TransientAfter {
+                    message: text,
+                    retry_after_secs: seconds,
+                },
+                None => HandlerError::Transient(text),
+            }
         }
         E::Blocked => HandlerError::Transient(format!(
             "{source_key} refused the request as automated; it may pass on a later attempt"

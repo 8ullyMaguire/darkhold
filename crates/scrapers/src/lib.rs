@@ -482,9 +482,17 @@ pub enum SourceError {
     /// The source needs an account, or the credential we hold is not good.
     #[error("authentication required: {0}")]
     AuthRequired(String),
-    /// The source asked us to slow down.
-    #[error("rate limited by the source: {0}")]
-    RateLimited(String),
+    /// The source asked us to slow down (HTTP 429).
+    ///
+    /// `retry_after_secs` is the host's own answer to "when": the number from
+    /// its `Retry-After` header when the header said a number of seconds.
+    /// `None` when the header was absent or unreadable — then the queue's
+    /// backoff decides, which is the old behaviour and the safe default.
+    #[error("rate limited by the source: {message}")]
+    RateLimited {
+        message: String,
+        retry_after_secs: Option<u64>,
+    },
     /// The URL was rejected before any request was made.
     #[error("refused to fetch: {0}")]
     Refused(String),
@@ -502,7 +510,7 @@ impl SourceError {
     pub const fn is_transient(&self) -> bool {
         matches!(
             self,
-            Self::Network(_) | Self::RateLimited(_) | Self::Blocked
+            Self::Network(_) | Self::RateLimited { .. } | Self::Blocked
         )
     }
 
@@ -527,7 +535,7 @@ impl SourceError {
             Self::Parse(_) => "parse",
             Self::Unsupported(_) => "unsupported",
             Self::AuthRequired(_) => "auth_required",
-            Self::RateLimited(_) => "rate_limited",
+            Self::RateLimited { .. } => "rate_limited",
             Self::Refused(_) => "refused",
             Self::Internal(_) => "internal",
         }
@@ -1144,7 +1152,11 @@ mod tests {
     fn error_categories_drive_the_right_decision() {
         // Transient: worth the retry.
         assert!(SourceError::Network("reset".into()).is_transient());
-        assert!(SourceError::RateLimited("slow down".into()).is_transient());
+        assert!(SourceError::RateLimited {
+            message: "slow down".into(),
+            retry_after_secs: None,
+        }
+        .is_transient());
         assert!(SourceError::Blocked.is_transient());
         // Not transient: a retry would fail identically.
         assert!(!SourceError::NotFound.is_transient());

@@ -401,12 +401,24 @@ fn render_statement(
     // so PostgreSQL accepts them beside the `GROUP BY works.id`. `updated_at` is fetched into the
     // row tuple and then dropped — it exists to make `sort=newest` expressible without a copy of
     // the query.
+    // `score` is the work's token count. It is counted with a correlated
+    // subquery rather than a `LEFT JOIN works_index_terms ... GROUP BY`, which
+    // is what this was: the join had no term predicate on it, so PostgreSQL
+    // hash-joined the whole 38.5M-row `works_index_terms` table into every
+    // search (EXPLAIN: `Seq Scan on works_index_terms rows=38503912`) to count
+    // 615 terms per work. Measured: 7-16 s per page, and a 30 s timeout under
+    // load. The subquery lets the planner use `works_index_terms_work_pos`
+    // for the candidates that survive the filter instead. `LEFT JOIN
+    // works_index` stays: the free-text predicate in `query_sql` reads
+    // `works_index.body_text`, so dropping the join with the term join turned
+    // every free-text search into "missing FROM-clause entry for table
+    // works_index" (500). It is one primary-key lookup per candidate.
     let select = format!(
         "SELECT {id_expr}, works.title, pseuds.handle AS author_handle, \
          (SELECT COALESCE({sum_expr}, 0) FROM units c \
           JOIN revisions cr ON cr.id = c.current_revision_id \
           WHERE c.work_id = works.id AND c.deleted_at IS NULL) AS word_count, \
-         COUNT(works_index_terms.term) AS score, \
+         (SELECT COUNT(*) FROM works_index_terms wit WHERE wit.work_id = works.id) AS score, \
          (SELECT COALESCE(CAST(MAX(li_likes.likes) AS BIGINT), 0) \
           FROM library_items li_likes WHERE li_likes.work_id = works.id) AS likes, \
          COALESCE((SELECT li_hit.source_key FROM library_items li_hit \
@@ -418,7 +430,6 @@ fn render_statement(
          works.rating, works.updated_at, \
          works.lifecycle, works.visibility \
          FROM works \
-         LEFT JOIN works_index_terms ON works_index_terms.work_id = works.id \
          LEFT JOIN works_index ON works_index.work_id = works.id \
          JOIN pseuds ON pseuds.id = works.owner_pseud_id "
     );

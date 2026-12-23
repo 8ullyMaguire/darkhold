@@ -564,6 +564,7 @@ async fn a_retry_uses_the_backoff() {
         &policy,
         false,
         available + Duration::from_secs(1),
+        None,
     )
     .await
     .expect("fail");

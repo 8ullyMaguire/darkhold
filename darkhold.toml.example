@@ -97,6 +97,12 @@ format = "pretty"
 # not authentication. Nothing here defeats a login, an age gate, or a challenge.
 # honour_robots = true
 
+# Whether an import may pass a source's adult-content confirmation (AO3's
+# interstitial, efiction's acknowledgement). Off by default: answering a
+# source's "are you an adult" page is a request this instance makes, and this
+# says nothing about who may read what here — that is [instance] mode.
+# adult_allowed = false
+
 # The robots policy itself, as a named posture: `strict`, `permissive`, or `off`.
 # `honour_robots` above is the compatibility key for older files — `false`
 # selects `permissive` — and is a fallback rather than a default, so naming a

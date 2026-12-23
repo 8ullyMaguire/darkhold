@@ -105,6 +105,7 @@ Source fetching and CAPTCHA settings.
 | `solver_url` | `string?` | `None` | CAPTCHA solver URL |
 | `archive_fallback` | `bool` | `false` | Fallback to archive.org |
 | `robots_posture_overrides` | `table` | `{}` | Per-adapter overrides, keyed by the adapter's `key()` — e.g. `[imports.robots_posture_overrides.ao3]` |
+| `adult_allowed` | `bool` | `false` | Whether an import may pass a source's adult-content confirmation (AO3's interstitial, efiction's acknowledgement). Off unless the operator sets it; a reading policy is decided elsewhere (`[instance] mode`) |
 
 `robots_posture` and `honour_robots` are read together in
 `darkhold_scrapers::robots::resolve_posture`, which is the only thing that

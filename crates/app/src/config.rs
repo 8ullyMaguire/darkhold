@@ -2633,6 +2633,16 @@ pub struct ImportsConfig {
     /// startup rather than being clamped. See
     /// [`darkhold_scrapers::robots::resolve_source_override`].
     pub robots_posture_overrides: std::collections::BTreeMap<String, PostureOverride>,
+    /// Whether an import may pass a source's adult-content confirmation.
+    ///
+    /// Some sources (AO3, efiction) put a work behind a page that asks the
+    /// visitor to confirm they are an adult. Answering it is a request the
+    /// adapter makes on the operator's behalf, so it is the operator who says
+    /// yes: off by default, and this is the only switch that grants it. It is
+    /// deliberately **not** a reading policy — who may read what on this
+    /// instance is decided by `[instance] mode` and the access policy, and this
+    /// key changes nothing about that.
+    pub adult_allowed: bool,
 }
 
 /// A validated per-source override, narrowed at load.
@@ -2658,6 +2668,9 @@ impl Default for ImportsConfig {
             honour_robots: true,
             robots_posture: None,
             robots_posture_overrides: std::collections::BTreeMap::new(),
+            // Off, because the confirmation belongs to the operator who is
+            // asking the source for the page.
+            adult_allowed: false,
         }
     }
 }
@@ -3432,6 +3445,7 @@ impl Config {
                 .map(|url| url.trim().to_owned())
                 .filter(|url| !url.is_empty()),
             archive_fallback: imports_file.archive_fallback.unwrap_or(false),
+            adult_allowed: imports_file.adult_allowed.unwrap_or(false),
             // Compliance unless the file says otherwise. `unwrap_or(true)`
             // rather than `ImportsConfig::default()`'s value read back, because
             // this is the line that decides it and it should read that way.
@@ -5985,6 +5999,9 @@ struct ImportsSection {
     /// defaulted collection has to say so explicitly to get the same effect.
     #[serde(default)]
     robots_posture_overrides: std::collections::BTreeMap<String, PostureOverrideSection>,
+    /// Whether an import may pass a source's adult-content confirmation
+    /// (AO3, efiction). Default false. See `ImportsConfig::adult_allowed`.
+    adult_allowed: Option<bool>,
 }
 
 /// One `[imports.robots_posture_overrides.<source>]` entry.

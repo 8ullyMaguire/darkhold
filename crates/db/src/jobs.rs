@@ -630,6 +630,7 @@ pub async fn fail(
     policy: &RetryPolicy,
     fatal: bool,
     now: OffsetDateTime,
+    not_before: Option<OffsetDateTime>,
 ) -> Result<JobState> {
     // Read the attempt count and the request's budget under the lease, then
     // decide.
@@ -684,6 +685,13 @@ pub async fn fail(
         jitter_seed(job),
         now,
     );
+    // The policy's backoff is the default wait; a `not_before` is a floor on
+    // top of it (the source's own `Retry-After`). Whichever is later wins, so
+    // a longer policy backoff is never shortened by a short header.
+    let next_at = match not_before {
+        Some(floor) if floor > next_at => floor,
+        _ => next_at,
+    };
 
     let sql = db.sql(
         "UPDATE jobs

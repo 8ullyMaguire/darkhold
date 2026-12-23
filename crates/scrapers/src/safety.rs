@@ -1181,9 +1181,10 @@ impl SafeFetcher {
             }
             if status == 429 {
                 let retry = reply.retry_after.as_deref().unwrap_or("unspecified");
-                return Err(SourceError::RateLimited(format!(
-                    "{host} asked us to wait: retry-after {retry}"
-                )));
+                return Err(SourceError::RateLimited {
+                    message: format!("{host} asked us to wait: retry-after {retry}"),
+                    retry_after_secs: retry_after_seconds(reply.retry_after.as_deref()),
+                });
             }
             if status == 401 || status == 403 {
                 // A 403 from a challenge wall is an operational block, not a bad
@@ -2882,14 +2883,14 @@ mod tests {
     async fn the_fixture_fetcher_records_what_was_asked_for() {
         let fetcher = FixtureFetcher::new()
             .with_page("https://example.com/a", "<html>a</html>")
-            .with_failure("broken", SourceError::RateLimited("slow".into()));
+            .with_failure("broken", SourceError::RateLimited { message: "slow".into(), retry_after_secs: None });
 
         let page = fetcher.get("https://example.com/a").await.unwrap();
         assert_eq!(page.body, "<html>a</html>");
         assert_eq!(page.final_url, "https://example.com/a");
 
         let error = fetcher.get("https://example.com/broken").await.unwrap_err();
-        assert!(matches!(error, SourceError::RateLimited(_)));
+        assert!(matches!(error, SourceError::RateLimited { .. }));
 
         let missing = fetcher
             .get("https://example.com/missing")
@@ -3701,4 +3702,18 @@ mod tests {
     // real host, and a unit test that reaches the network fails on a plane.
     // What is covered is the freshness check above plus the parser in
     // `crate::robots`; the re-read itself belongs to a live check.
+}
+
+
+/// Seconds a `Retry-After` header asked for, when it said a number.
+///
+/// The header is either delay-seconds or an HTTP-date; only the number form is
+/// read here, because a clock we would have to trust and parse for the date
+/// form is not worth the failure it can cause, and `None` (the queue's own
+/// backoff) is always a safe answer. Trimmed, and rejected rather than clamped
+/// when it is not a positive integer.
+fn retry_after_seconds(raw: Option<&str>) -> Option<u64> {
+    let value = raw?.trim();
+    let seconds: u64 = value.parse().ok()?;
+    (seconds > 0).then_some(seconds)
 }
