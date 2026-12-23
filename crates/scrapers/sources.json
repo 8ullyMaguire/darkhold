@@ -395,7 +395,7 @@
       "name": "Jedi Council Forums",
       "host": "boards.theforce.net",
       "family": "xenforo",
-      "adapter": "xenforo",
+      "adapter": "theforce",
       "bodies": "allowed",
       "robots": {
         "verdict": "*: 19 rules, Crawl-delay: 10",

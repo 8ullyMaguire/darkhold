@@ -171,7 +171,7 @@ fn the_recorded_theforce_page_is_claimed_and_parsed() {
     let entry = catalogue
         .by_host("boards.theforce.net")
         .expect("the bundled catalogue claims TheForce");
-    assert_eq!(entry.adapter.as_deref(), Some("xenforo"));
+    assert_eq!(entry.adapter.as_deref(), Some("theforce"));
     assert_eq!(
         adapter.capabilities().min_interval_millis,
         Some(10_000),
