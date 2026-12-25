@@ -12,6 +12,7 @@
 pub mod ai;
 pub mod ap_delivery;
 pub mod assets;
+pub mod spa_routes;
 pub mod atproto;
 pub mod auth;
 pub mod bulk_export;

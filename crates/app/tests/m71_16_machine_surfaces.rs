@@ -278,3 +278,29 @@ async fn every_media_feed_excludes_unlisted_private_and_restricted_works() {
         }
     }
 }
+
+/// QA row 39: the deployed instance is `[instance] mode = "private"`, and its
+/// sitemap still advertised 7,000 work pages that answered 404 to a stranger.
+/// A private instance invites no crawler into its works.
+#[tokio::test]
+async fn a_private_instance_does_not_advertise_work_pages() {
+    let harness = Harness::new("private-instance").await;
+    harness.seed().await;
+
+    let mut config = harness.config.clone();
+    config.instance.mode = darkhold_app::config::InstanceMode::Private;
+    let app = server::build_router(AppState::new(config, harness.tdb.db().clone()));
+
+    let (status, _ct, body) = body_of(raw(app, "/sitemap.xml").await).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert!(
+        !body.contains("/works/"),
+        "a private instance lists no work page: {body}"
+    );
+    assert!(!body.contains("/tags/"), "nor a tag page: {body}");
+    let base = harness.config.site.base_url.trim_end_matches('/');
+    assert!(
+        body.contains(&format!("<loc>{base}/</loc>")),
+        "the root stays listed under the configured base: {body}"
+    );
+}

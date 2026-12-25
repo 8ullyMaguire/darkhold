@@ -70,9 +70,14 @@ pub async fn serve(State(state): State<AppState>, uri: Uri) -> Response {
         return crate::http::api_not_found();
     }
 
+    // Only a path the browser's router resolves gets the shell; anything else
+    // is a real 404 (QA row 39: the shell answered every unknown path with 200).
     if !requested.contains('.') && requested != "index.html" {
-        if let Some((bytes, _)) = load(assets_dir.as_deref(), "index.html").await {
-            return file_response("index.html", bytes, "text/html; charset=utf-8".to_owned());
+        let client_path = format!("/{}", requested.trim_end_matches('/'));
+        if crate::spa_routes::is_client_route(&client_path) {
+            if let Some((bytes, _)) = load(assets_dir.as_deref(), "index.html").await {
+                return file_response("index.html", bytes, "text/html; charset=utf-8".to_owned());
+            }
         }
     }
 

@@ -43,15 +43,35 @@ pub async fn sitemap(State(state): State<AppState>) -> Response {
     let base = state.config().site.base_url.trim_end_matches('/');
     let db = state.db();
 
-    let works = darkhold_db::content::sitemap_works(db, WORK_LIMIT)
-        .await
-        .unwrap_or_else(|error| {
-            tracing::warn!(%error, "sitemap: works query failed; emitting the root only");
-            Vec::new()
-        });
-    let tags = darkhold_db::content::sitemap_tags(db, TAG_LIMIT)
-        .await
-        .unwrap_or_default();
+    // QA row 39: on this instance (`[instance] mode = "private"`) a stranger is
+    // refused every work page — 28 of 40 sampled sitemap URLs answered 404. The
+    // sitemap's predicates (published, public, not deleted, open audience) do
+    // not know about the instance's access policy, so the file advertised pages
+    // no anonymous reader could open. A walled or private instance lists the
+    // one page a stranger can reach, and nothing it cannot.
+    let anonymous_can_read = state
+        .config()
+        .instance
+        .mode
+        .access_policy()
+        .anonymous_reading_enabled;
+    let works = if anonymous_can_read {
+        darkhold_db::content::sitemap_works(db, WORK_LIMIT)
+            .await
+            .unwrap_or_else(|error| {
+                tracing::warn!(%error, "sitemap: works query failed; emitting the root only");
+                Vec::new()
+            })
+    } else {
+        Vec::new()
+    };
+    let tags = if anonymous_can_read {
+        darkhold_db::content::sitemap_tags(db, TAG_LIMIT)
+            .await
+            .unwrap_or_default()
+    } else {
+        Vec::new()
+    };
 
     let mut body = String::with_capacity(256 + works.len() * 120 + tags.len() * 80);
     body.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
